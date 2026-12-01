@@ -25,7 +25,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: webhook
-          image: ghcr.io/tpaulus/ansible-runner:gitops@sha256:8dbb10b4b159b71ddb3e7bfc2a91c60a05174b9c481cac873a13a5528630e5d2
+          image: ghcr.io/tpaulus/ansible-runner:gitops@sha256:e844953f08fdf9fda962ca56dfc934d0b14e26184bacf9923c8789264758cabc
           args: [serve]
           ports:
             - name: http
