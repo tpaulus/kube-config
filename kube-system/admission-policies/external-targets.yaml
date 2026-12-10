@@ -30,7 +30,7 @@ spec:
         ) ||
         (
           object.metadata.annotations != null &&
-          "admission-control.it.paulus.family" in object.metadata.annotations &&
+          "admission-control.it.paulus.family/external-dns-target-required" in object.metadata.annotations &&
           object.metadata.annotations["admission-control.it.paulus.family/external-dns-target-required"] == "false"
         ) ||
         (
