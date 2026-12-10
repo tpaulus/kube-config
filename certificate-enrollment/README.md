@@ -1,0 +1,53 @@
+# Device certificate enrollment
+
+The enrollment page is `https://otg.it.paulus.family` on Traefik's internal
+`websecure` listener. It is intentionally unauthenticated and accepts IPv4
+clients in `10.0.0.0/8`. A PTR lookup against OPNsense at `10.0.1.1` provides
+the certificate common name (the first hostname label); if no usable PTR exists,
+the user enters a name.
+
+The app requests a client-auth certificate from the existing
+`traefik/mtls-client-ca` cert-manager Issuer. It never mounts or reads the CA
+private key. It checks the signed certificate against the CA returned by
+cert-manager and reissues when needed to keep the lifetime within that CA's
+expiration. CertificateRequests are deleted after use. The user's key and
+downloads are held only in server memory for ten minutes.
+
+Download the `.p12` and use the displayed password to import it into apps. On an
+iPhone or iPad, download the profile, then open Settings and install it. Safari
+can select the installed identity for sites requesting a client certificate.
+The profile contains the same private key and its password; treat both downloads
+as credentials. They do not automatically renew. CA rotation changes the trust
+anchor and requires issuing new client certificates.
+
+## Deployment prerequisites
+
+- The deployment references `ghcr.io/tpaulus/certificate-enrollment:main`. An
+  image must be published and accessible to the cluster before the Argo CD
+  application can become healthy. Image publishing automation was not added
+  because permission to create the publishing workflow was denied. The `main`
+  tag is pulled when a pod starts; publishing a new image alone does not restart
+  existing pods.
+- ExternalDNS must create an internal A record for the ingress pointing to
+  Traefik's `websecure` service. The ingress suppresses the public
+  ExternalDNS controllers' hostname discovery; the separately configured
+  internal controller still reads the ingress. Verify the actual DNS record and
+  TLS certificate from a client before enrolling.
+- Source IP preservation is essential. Traefik's load balancer uses
+  `externalTrafficPolicy: Local`; confirm Traefik sees the real client IP and
+  strips untrusted forwarded headers. The app trusts the last forwarded address
+  only from `10.42.0.0/16`, and the NetworkPolicy must be enforced so only
+  Traefik pods can reach it. Test that an external client and a direct pod
+  connection cannot issue a certificate before considering the service ready.
+- The cert-manager built-in approver must approve requests for this Issuer. The
+  service account can create and delete CertificateRequests in `traefik`; a
+  compromised app can request certificates through the issuer.
+
+## Security and SSO
+
+Any allowed client can enroll without authentication, including requesting an
+existing device's CN when reverse DNS does not supply a name. Because
+`simple-idp` maps specific CNs to users, that can impersonate an SSO user. New
+CNs do not automatically receive an SSO identity; update existing SSO mappings
+separately when desired. mTLS is an additional access control, not a substitute
+for maintaining the exposed services.
