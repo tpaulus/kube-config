@@ -152,6 +152,8 @@ kind: Ingress
 metadata:
   name: certificate-enrollment
   namespace: traefik
+  annotations:
+    external-dns.kubernetes.io/controller: ignore
 spec:
   ingressClassName: traefik
   tls:

@@ -30,6 +30,11 @@ spec:
         ) ||
         (
           object.metadata.annotations != null &&
+          "external-dns.kubernetes.io/controller" in object.metadata.annotations &&
+          object.metadata.annotations["external-dns.kubernetes.io/controller"] == "ignore"
+        ) ||
+        (
+          object.metadata.annotations != null &&
           "external-dns.kubernetes.io/target" in object.metadata.annotations &&
           object.metadata.annotations["external-dns.kubernetes.io/target"] != ""
         )
