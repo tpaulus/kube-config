@@ -153,7 +153,7 @@ metadata:
   name: certificate-enrollment
   namespace: traefik
   annotations:
-    external-dns.kubernetes.io/controller: ignore
+    admission-control.it.paulus.family/external-dns-target-required: "false"
 spec:
   ingressClassName: traefik
   tls:
