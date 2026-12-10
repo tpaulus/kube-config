@@ -14,11 +14,10 @@ spec:
       targetRevision: HEAD
     - repoURL: ghcr.io/immich-app/immich-charts
       chart: immich
-      targetRevision: 0.13.4
+      # Chart >=0.13.0 ships a values schema with an external $ref that Helm cannot resolve
+      targetRevision: 0.12.1
       helm:
         releaseName: immich
-        # Chart schema uses an external $ref, which Helm cannot resolve
-        skipSchemaValidation: true
         values: |
           controllers:
             main:
