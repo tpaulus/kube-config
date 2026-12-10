@@ -1,0 +1,170 @@
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: certificate-enrollment
+  namespace: traefik
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: certificate-enrollment
+  namespace: traefik
+rules:
+  - apiGroups: ["cert-manager.io"]
+    resources: ["certificaterequests"]
+    verbs: ["create", "get", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: certificate-enrollment
+  namespace: traefik
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: certificate-enrollment
+subjects:
+  - kind: ServiceAccount
+    name: certificate-enrollment
+    namespace: traefik
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: certificate-enrollment
+  namespace: traefik
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      app: certificate-enrollment
+  template:
+    metadata:
+      labels:
+        app: certificate-enrollment
+    spec:
+      serviceAccountName: certificate-enrollment
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: enrollment
+          image: ghcr.io/tpaulus/certificate-enrollment:main
+          imagePullPolicy: Always
+          env:
+            - name: HOST_NAME
+              value: otg.it.paulus.family
+            - name: LISTEN_ADDRESS
+              value: :8080
+            - name: LOCAL_NETWORK
+              value: 10.0.0.0/8
+            - name: TRUSTED_PROXY_NETWORK
+              value: 10.42.0.0/16
+            - name: DNS_SERVER
+              value: 10.0.1.1:53
+            - name: CERTIFICATE_ORGANIZATION
+              value: Paulus Family
+            - name: CERTIFICATE_DURATION
+              value: 21900h
+            - name: ISSUER_NAMESPACE
+              value: traefik
+            - name: ISSUER_NAME
+              value: mtls-client-ca
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            runAsUser: 65532
+            runAsGroup: 65532
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: certificate-enrollment
+  namespace: traefik
+spec:
+  selector:
+    app: certificate-enrollment
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: certificate-enrollment
+  namespace: traefik
+spec:
+  podSelector:
+    matchLabels:
+      app: certificate-enrollment
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - protocol: TCP
+          port: 8080
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: certificate-enrollment-server
+  namespace: traefik
+spec:
+  secretName: certificate-enrollment-server-tls
+  duration: 2160h0m0s
+  dnsNames: [otg.it.paulus.family]
+  issuerRef:
+    name: letsencrypt-bunny-prod
+    kind: ClusterIssuer
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: certificate-enrollment
+  namespace: traefik
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [otg.it.paulus.family]
+      secretName: certificate-enrollment-server-tls
+  rules:
+    - host: otg.it.paulus.family
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: certificate-enrollment
+                port:
+                  number: 80

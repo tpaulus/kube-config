@@ -1,0 +1,77 @@
+---
+name: Certificate enrollment image
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'certificate-enrollment/*.go'
+      - 'certificate-enrollment/go.mod'
+      - 'certificate-enrollment/go.sum'
+      - 'certificate-enrollment/Dockerfile'
+      - 'certificate-enrollment/.dockerignore'
+      - 'certificate-enrollment/templates/**'
+      - '.github/workflows/certificate-enrollment-image.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'certificate-enrollment/**'
+      - 'argocd/applications/certificate-enrollment.yaml'
+      - '.github/workflows/certificate-enrollment-image.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: certificate-enrollment-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository_owner }}/certificate-enrollment
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: certificate-enrollment/go.mod
+          cache-dependency-path: certificate-enrollment/go.sum
+      - name: Test
+        working-directory: certificate-enrollment
+        run: |
+          go test -race ./...
+          go vet ./...
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - name: Log in to the Container registry
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Extract metadata (tags, labels) for Docker
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          flavor: latest=false
+          tags: |
+            type=raw,value=main,enable={{is_default_branch}}
+            type=sha,format=long,prefix=sha-
+      - name: Build and push Docker image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: ./certificate-enrollment
+          platforms: linux/amd64,linux/arm64
+          push: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}

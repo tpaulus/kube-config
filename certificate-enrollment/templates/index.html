@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Device certificate</title>
+  <style>body{font:1rem system-ui;max-width:38rem;margin:3rem auto;padding:0 1rem;line-height:1.5}input,button{font:inherit;padding:.5rem}label{display:block;margin:1rem 0}a{display:block;margin:.75rem 0}code{overflow-wrap:anywhere}</style>
+</head>
+<body>
+  <h1>Device certificate</h1>
+  {{if .Password}}
+  <p>Certificate for <strong>{{.Name}}</strong> is ready.</p>
+  <p>Import password: <code>{{.Password}}</code></p>
+  <form method="post" action="/client.p12">
+    <input type="hidden" name="name" value="{{.Name}}">
+    <input type="hidden" name="password" value="{{.Password}}">
+    <input type="hidden" name="data" value="{{.Data}}">
+    <button type="submit">Download certificate (.p12)</button>
+  </form>
+  <form method="post" action="/client.mobileconfig">
+    <input type="hidden" name="name" value="{{.Name}}">
+    <input type="hidden" name="password" value="{{.Password}}">
+    <input type="hidden" name="data" value="{{.Data}}">
+    <button type="submit">Download iPhone or iPad profile</button>
+  </form>
+  <p>On iOS, open Settings and install the downloaded profile. Safari can then use the identity when a site requests a client certificate.</p>
+  <p>Store the certificate and password securely.</p>
+  {{else}}
+  <p>This certificate lets this device access protected services away from home.</p>
+  {{if not .Suggested}}<p>We could not find a hostname in reverse DNS. Enter a device name.</p>{{end}}
+  <form method="post" action="/issue">
+    <label>Device name <input name="name" value="{{.Suggested}}" maxlength="63" required></label>
+    <button type="submit">Create certificate</button>
+  </form>
+  {{end}}
+</body>
+</html>
