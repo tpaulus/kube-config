@@ -30,8 +30,8 @@ spec:
         ) ||
         (
           object.metadata.annotations != null &&
-          "external-dns.kubernetes.io/controller" in object.metadata.annotations &&
-          object.metadata.annotations["external-dns.kubernetes.io/controller"] == "ignore"
+          "admission-control.it.paulus.family" in object.metadata.annotations &&
+          object.metadata.annotations["admission-control.it.paulus.family/external-dns-target-required"] == "false"
         ) ||
         (
           object.metadata.annotations != null &&
