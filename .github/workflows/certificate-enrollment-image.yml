@@ -48,13 +48,25 @@ jobs:
             -t ghcr.io/tpaulus/certificate-enrollment:main \
             -t ghcr.io/tpaulus/certificate-enrollment:sha-${{ github.sha }} \
             certificate-enrollment
-      - name: Login to GHCR
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        env:
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
       - name: Publish image
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GHCR_USERNAME: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -eu
+          export DOCKER_CONFIG="$RUNNER_TEMP/certificate-enrollment-docker"
+          helper_dir="$RUNNER_TEMP/certificate-enrollment-bin"
+          mkdir -p "$DOCKER_CONFIG" "$helper_dir"
+          helper="$helper_dir/docker-credential-enrollment-env"
+          trap 'rm -f -- "$DOCKER_CONFIG/config.json" "$helper"' EXIT
+          printf '%s\n' '{"credHelpers":{"ghcr.io":"enrollment-env"}}' > "$DOCKER_CONFIG/config.json"
+          cat > "$helper" <<'EOF'
+          #!/bin/sh
+          [ "$1" = get ] || exit 1
+          exec node -e 'if (!process.env.GHCR_USERNAME || !process.env.GHCR_TOKEN) process.exit(1); process.stdout.write(JSON.stringify({Username: process.env.GHCR_USERNAME, Secret: process.env.GHCR_TOKEN}))'
+          EOF
+          chmod 700 "$helper"
+          export PATH="$helper_dir:$PATH"
           docker push ghcr.io/tpaulus/certificate-enrollment:sha-${{ github.sha }}
           docker push ghcr.io/tpaulus/certificate-enrollment:main
