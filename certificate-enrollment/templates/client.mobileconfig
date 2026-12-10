@@ -7,7 +7,7 @@
 <key>PayloadIdentifier</key><string>family.paulus.otg.identity.{{.PayloadID | xml}}</string>
 <key>PayloadUUID</key><string>{{.PayloadID | xml}}</string>
 <key>PayloadDisplayName</key><string>Device identity: {{.Name | xml}}</string>
-<key>PayloadContent</key><data>{{.Data}}</data>
+<key>PayloadContent</key><data>{{.Data | xml}}</data>
 <key>Password</key><string>{{.Password | xml}}</string>
 </dict></array>
 <key>PayloadType</key><string>Configuration</string>
