@@ -70,6 +70,20 @@
       "minimumReleaseAge": "0 days"
     },
     {
+      "description": "Pinned until https://github.com/immich-app/immich-charts/issues/428 is fixed",
+      "matchManagers": [
+        "argocd"
+      ],
+      "matchFileNames": [
+        "argocd/applications/immich.yaml"
+      ],
+      "matchDepNames": [
+        "immich",
+        "ghcr.io/immich-app/immich-charts/immich"
+      ],
+      "enabled": false
+    },
+    {
       "matchPackageNames": [
         "gotenberg/gotenberg"
       ],

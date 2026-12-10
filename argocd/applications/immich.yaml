@@ -14,11 +14,11 @@ spec:
       targetRevision: HEAD
     - repoURL: ghcr.io/immich-app/immich-charts
       chart: immich
-      targetRevision: 0.13.4
+      # Pinned: chart >=0.13.0 has a values schema with a remote $ref Helm rejects
+      # https://github.com/immich-app/immich-charts/issues/428
+      targetRevision: 0.12.1
       helm:
         releaseName: immich
-        # Chart schema uses an external $ref, which Helm cannot resolve
-        skipSchemaValidation: true
         values: |
           controllers:
             main:
