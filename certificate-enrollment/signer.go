@@ -23,10 +23,13 @@ import (
 )
 
 type signer struct {
-	client cmclient.Interface
+	client                  cmclient.Interface
+	organization            string
+	duration                time.Duration
+	issuerNamespace, issuer string
 }
 
-func newSigner() (*signer, error) {
+func newSigner(cfg config) (*signer, error) {
 	config, err := rest.InClusterConfig()
 	if err != nil {
 		return nil, err
@@ -35,7 +38,11 @@ func newSigner() (*signer, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &signer{client: client}, nil
+	return &signer{
+		client: client, organization: cfg.CertificateOrganization,
+		duration: cfg.CertificateDuration, issuerNamespace: cfg.IssuerNamespace,
+		issuer: cfg.IssuerName,
+	}, nil
 }
 
 func (s *signer) issue(ctx context.Context, name string) (*rsa.PrivateKey, *x509.Certificate, error) {
@@ -44,12 +51,12 @@ func (s *signer) issue(ctx context.Context, name string) (*rsa.PrivateKey, *x509
 		return nil, nil, err
 	}
 	csr, err := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{
-		Subject: pkix.Name{CommonName: name, Organization: []string{"Paulus Family"}},
+		Subject: pkix.Name{CommonName: name, Organization: []string{s.organization}},
 	}, key)
 	if err != nil {
 		return nil, nil, err
 	}
-	lifetime := 100 * 365 * 24 * time.Hour
+	lifetime := s.duration
 	for range 3 {
 		cert, ca, err := s.request(ctx, csr, lifetime)
 		if err != nil {
@@ -70,13 +77,13 @@ func (s *signer) issue(ctx context.Context, name string) (*rsa.PrivateKey, *x509
 }
 
 func (s *signer) request(ctx context.Context, csr []byte, lifetime time.Duration) (*x509.Certificate, *x509.Certificate, error) {
-	requests := s.client.CertmanagerV1().CertificateRequests("traefik")
+	requests := s.client.CertmanagerV1().CertificateRequests(s.issuerNamespace)
 	request, err := requests.Create(ctx, &cmapi.CertificateRequest{
 		ObjectMeta: metav1.ObjectMeta{GenerateName: "device-enrollment-"},
 		Spec: cmapi.CertificateRequestSpec{
 			Request:   pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE REQUEST", Bytes: csr}),
 			Duration:  &metav1.Duration{Duration: lifetime},
-			IssuerRef: cmmeta.IssuerReference{Name: "mtls-client-ca", Kind: "Issuer"},
+			IssuerRef: cmmeta.IssuerReference{Name: s.issuer, Kind: "Issuer"},
 			Usages:    []cmapi.KeyUsage{cmapi.UsageDigitalSignature, cmapi.UsageKeyEncipherment, cmapi.UsageClientAuth},
 		},
 	}, metav1.CreateOptions{})

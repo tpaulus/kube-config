@@ -65,6 +65,14 @@ spec:
               value: 10.42.0.0/16
             - name: DNS_SERVER
               value: 10.0.1.1:53
+            - name: CERTIFICATE_ORGANIZATION
+              value: Paulus Family
+            - name: CERTIFICATE_DURATION
+              value: 21900h
+            - name: ISSUER_NAMESPACE
+              value: traefik
+            - name: ISSUER_NAME
+              value: mtls-client-ca
           ports:
             - name: http
               containerPort: 8080

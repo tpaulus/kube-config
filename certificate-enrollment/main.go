@@ -26,11 +26,15 @@ import (
 var deviceName = regexp.MustCompile(`^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$`)
 
 type config struct {
-	HostName            string `env:"HOST_NAME" envDefault:"otg.it.paulus.family"`
-	ListenAddress       string `env:"LISTEN_ADDRESS" envDefault:":8080"`
-	LocalNetwork        string `env:"LOCAL_NETWORK" envDefault:"10.0.0.0/8"`
-	TrustedProxyNetwork string `env:"TRUSTED_PROXY_NETWORK" envDefault:"10.42.0.0/16"`
-	DNSServer           string `env:"DNS_SERVER" envDefault:"10.0.1.1:53"`
+	HostName                string        `env:"HOST_NAME" envDefault:"otg.it.paulus.family"`
+	ListenAddress           string        `env:"LISTEN_ADDRESS" envDefault:":8080"`
+	LocalNetwork            string        `env:"LOCAL_NETWORK" envDefault:"10.0.0.0/8"`
+	TrustedProxyNetwork     string        `env:"TRUSTED_PROXY_NETWORK" envDefault:"10.42.0.0/16"`
+	DNSServer               string        `env:"DNS_SERVER" envDefault:"10.0.1.1:53"`
+	CertificateOrganization string        `env:"CERTIFICATE_ORGANIZATION" envDefault:"Paulus Family"`
+	CertificateDuration     time.Duration `env:"CERTIFICATE_DURATION" envDefault:"21900h"`
+	IssuerNamespace         string        `env:"ISSUER_NAMESPACE" envDefault:"traefik"`
+	IssuerName              string        `env:"ISSUER_NAME" envDefault:"mtls-client-ca"`
 }
 
 func loadConfig() (config, error) {
@@ -49,6 +53,10 @@ func loadConfig() (config, error) {
 	}
 	if _, _, err := net.SplitHostPort(cfg.ListenAddress); err != nil {
 		return config{}, err
+	}
+	if cfg.CertificateOrganization == "" || cfg.CertificateDuration <= 0 ||
+		cfg.IssuerNamespace == "" || cfg.IssuerName == "" {
+		return config{}, errors.New("certificate organization, positive duration, and issuer name and namespace are required")
 	}
 	return cfg, nil
 }
@@ -288,7 +296,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	signer, err := newSigner()
+	signer, err := newSigner(cfg)
 	if err != nil {
 		log.Fatal(err)
 	}

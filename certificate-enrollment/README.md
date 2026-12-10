@@ -7,9 +7,12 @@ which the user can edit before requesting a certificate.
 
 The hostname, listen address, permitted client and proxy networks, and DNS
 server are configurable with `HOST_NAME`, `LISTEN_ADDRESS`, `LOCAL_NETWORK`,
-`TRUSTED_PROXY_NETWORK`, and `DNS_SERVER`. Their deployment values are in
-`k8s/enrollment.yaml`. Traefik entrypoint selection and internal-only access are
-handled by the border router rather than ingress annotations or middleware.
+`TRUSTED_PROXY_NETWORK`, and `DNS_SERVER`. `CERTIFICATE_ORGANIZATION`,
+`CERTIFICATE_DURATION`, `ISSUER_NAMESPACE`, and `ISSUER_NAME` configure signed
+certificate requests. Their deployment values are in `k8s/enrollment.yaml`;
+the default certificate duration is 2.5 years. Traefik entrypoint selection
+and internal-only access are handled by the border router rather than ingress
+annotations or middleware.
 
 The app requests a client-auth certificate from the existing
 `traefik/mtls-client-ca` cert-manager Issuer. It never mounts or reads the CA
@@ -30,9 +33,9 @@ anchor and requires issuing new client certificates.
 
 - The deployment references `ghcr.io/tpaulus/certificate-enrollment:main`. An
   image must be published and accessible to the cluster before the Argo CD
-  application can become healthy. The image workflow publishes on pushes to
-  `main` using an in-memory credential helper for its job token; ensure the GHCR
-  package is public or configure image pull credentials.
+  application can become healthy. The image workflow uses Docker's GitHub
+  Actions to publish on pushes to `main`; ensure the GHCR package is public or
+  configure image pull credentials.
   Renovate pins the digest once the image is available and updates it without a
   release-age delay. The resulting manifest change triggers an Argo CD rollout;
   publishing a new image alone does not restart existing pods.

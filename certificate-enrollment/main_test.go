@@ -24,6 +24,7 @@ import (
 	"time"
 
 	cmapi "github.com/cert-manager/cert-manager/pkg/apis/certmanager/v1"
+	cmclient "github.com/cert-manager/cert-manager/pkg/client/clientset/versioned"
 	cmfake "github.com/cert-manager/cert-manager/pkg/client/clientset/versioned/fake"
 	"k8s.io/apimachinery/pkg/runtime"
 	ktesting "k8s.io/client-go/testing"
@@ -34,7 +35,18 @@ func testConfig() config {
 	return config{
 		HostName: "enrollment.test", ListenAddress: ":8080",
 		LocalNetwork: "10.0.0.0/8", TrustedProxyNetwork: "10.42.0.0/16",
-		DNSServer: "10.0.1.1:53",
+		DNSServer:               "10.0.1.1:53",
+		CertificateOrganization: "Test Organization", CertificateDuration: 21900 * time.Hour,
+		IssuerNamespace: "traefik", IssuerName: "mtls-client-ca",
+	}
+}
+
+func testSigner(client cmclient.Interface) *signer {
+	cfg := testConfig()
+	return &signer{
+		client: client, organization: cfg.CertificateOrganization,
+		duration: cfg.CertificateDuration, issuerNamespace: cfg.IssuerNamespace,
+		issuer: cfg.IssuerName,
 	}
 }
 
@@ -53,6 +65,10 @@ func TestLoadConfigReadsEnvironment(t *testing.T) {
 	t.Setenv("LOCAL_NETWORK", "192.168.0.0/16")
 	t.Setenv("TRUSTED_PROXY_NETWORK", "172.16.0.0/12")
 	t.Setenv("DNS_SERVER", "192.168.1.1:53")
+	t.Setenv("CERTIFICATE_ORGANIZATION", "Test Org")
+	t.Setenv("CERTIFICATE_DURATION", "36h")
+	t.Setenv("ISSUER_NAMESPACE", "certificates")
+	t.Setenv("ISSUER_NAME", "test-issuer")
 
 	cfg, err := loadConfig()
 	if err != nil {
@@ -60,7 +76,9 @@ func TestLoadConfigReadsEnvironment(t *testing.T) {
 	}
 	if cfg.HostName != "enrollment.example" || cfg.ListenAddress != ":9090" ||
 		cfg.LocalNetwork != "192.168.0.0/16" || cfg.TrustedProxyNetwork != "172.16.0.0/12" ||
-		cfg.DNSServer != "192.168.1.1:53" {
+		cfg.DNSServer != "192.168.1.1:53" || cfg.CertificateOrganization != "Test Org" ||
+		cfg.CertificateDuration != 36*time.Hour || cfg.IssuerNamespace != "certificates" ||
+		cfg.IssuerName != "test-issuer" {
 		t.Fatalf("unexpected configuration: %+v", cfg)
 	}
 }
@@ -114,7 +132,8 @@ func TestSignerCapsValidityAndCleansRequests(t *testing.T) {
 	var deleted int
 	client.PrependReactor("create", "certificaterequests", func(action ktesting.Action) (bool, runtime.Object, error) {
 		current = action.(ktesting.CreateAction).GetObject().(*cmapi.CertificateRequest).DeepCopy()
-		if current.Spec.IssuerRef.Name != "mtls-client-ca" || current.Spec.IsCA {
+		if action.(ktesting.CreateAction).GetNamespace() != "traefik" ||
+			current.Spec.IssuerRef.Name != "mtls-client-ca" || current.Spec.IsCA {
 			t.Fatal("unexpected issuer or CA request")
 		}
 		current.Name = "device-test"
@@ -122,6 +141,9 @@ func TestSignerCapsValidityAndCleansRequests(t *testing.T) {
 		csr, err := x509.ParseCertificateRequest(block.Bytes)
 		if err != nil || csr.CheckSignature() != nil {
 			t.Fatal("invalid CSR")
+		}
+		if len(csr.Subject.Organization) != 1 || csr.Subject.Organization[0] != "Test Organization" {
+			t.Fatalf("unexpected CSR organization: %v", csr.Subject.Organization)
 		}
 		durations = append(durations, current.Spec.Duration.Duration)
 		cert := signCSR(t, caKey, ca, csr, current.Spec.Duration.Duration)
@@ -136,12 +158,12 @@ func TestSignerCapsValidityAndCleansRequests(t *testing.T) {
 		deleted++
 		return true, nil, nil
 	})
-	s := &signer{client: client}
+	s := testSigner(client)
 	key, cert, err := s.issue(context.Background(), "phone")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(durations) != 2 || deleted != 2 || durations[1] >= durations[0] {
+	if len(durations) != 2 || deleted != 2 || durations[0] != 21900*time.Hour || durations[1] >= durations[0] {
 		t.Fatalf("durations %v; deleted %d", durations, deleted)
 	}
 	if cert.NotAfter.After(ca.NotAfter) || validateCertificate(cert, ca, key, "phone") != nil {
@@ -167,7 +189,7 @@ func TestSignerCleansUpAfterAPIError(t *testing.T) {
 		deleted = true
 		return true, nil, nil
 	})
-	_, _, err := (&signer{client: client}).issue(context.Background(), "phone")
+	_, _, err := testSigner(client).issue(context.Background(), "phone")
 	if err == nil || !deleted {
 		t.Fatalf("error %v, deleted %v", err, deleted)
 	}

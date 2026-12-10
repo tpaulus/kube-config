@@ -25,11 +25,17 @@ concurrency:
 
 permissions:
   contents: read
-  packages: write
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository_owner }}/certificate-enrollment
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
@@ -41,32 +47,31 @@ jobs:
         run: |
           go test -race ./...
           go vet ./...
-      - name: Build image
-        run: |
-          docker build \
-            --label org.opencontainers.image.source=https://github.com/${{ github.repository }} \
-            -t ghcr.io/tpaulus/certificate-enrollment:main \
-            -t ghcr.io/tpaulus/certificate-enrollment:sha-${{ github.sha }} \
-            certificate-enrollment
-      - name: Publish image
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - name: Log in to the Container registry
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        env:
-          GHCR_USERNAME: ${{ github.actor }}
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -eu
-          export DOCKER_CONFIG="$RUNNER_TEMP/certificate-enrollment-docker"
-          helper_dir="$RUNNER_TEMP/certificate-enrollment-bin"
-          mkdir -p "$DOCKER_CONFIG" "$helper_dir"
-          helper="$helper_dir/docker-credential-enrollment-env"
-          trap 'rm -f -- "$DOCKER_CONFIG/config.json" "$helper"' EXIT
-          printf '%s\n' '{"credHelpers":{"ghcr.io":"enrollment-env"}}' > "$DOCKER_CONFIG/config.json"
-          cat > "$helper" <<'EOF'
-          #!/bin/sh
-          [ "$1" = get ] || exit 1
-          exec node -e 'if (!process.env.GHCR_USERNAME || !process.env.GHCR_TOKEN) process.exit(1); process.stdout.write(JSON.stringify({Username: process.env.GHCR_USERNAME, Secret: process.env.GHCR_TOKEN}))'
-          EOF
-          chmod 700 "$helper"
-          export PATH="$helper_dir:$PATH"
-          docker push ghcr.io/tpaulus/certificate-enrollment:sha-${{ github.sha }}
-          docker push ghcr.io/tpaulus/certificate-enrollment:main
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Extract metadata (tags, labels) for Docker
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          flavor: latest=false
+          tags: |
+            type=raw,value=main,enable={{is_default_branch}}
+            type=sha,format=long,prefix=sha-
+      - name: Build and push Docker image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: ./certificate-enrollment
+          platforms: linux/amd64,linux/arm64
+          push: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
