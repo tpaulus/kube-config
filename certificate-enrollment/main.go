@@ -5,11 +5,10 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/x509"
+	"embed"
 	"encoding/base64"
 	"encoding/hex"
-	"encoding/xml"
 	"errors"
-	"fmt"
 	"html/template"
 	"log"
 	"net"
@@ -18,6 +17,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	texttemplate "text/template"
 	"time"
 
 	"software.sslmate.com/src/go-pkcs12"
@@ -164,22 +164,15 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-var page = template.Must(template.New("page").Parse(`<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Device certificate</title>
-<style>body{font:1rem system-ui;max-width:38rem;margin:3rem auto;padding:0 1rem;line-height:1.5}input,button{font:inherit;padding:.5rem}label{display:block;margin:1rem 0}a{display:block;margin:.75rem 0}code{overflow-wrap:anywhere}</style></head>
-<body><h1>Device certificate</h1>
-{{if .Password}}<p>Certificate for <strong>{{.Name}}</strong> is ready.</p>
-<a href="/client.p12">Download certificate (.p12)</a>
-<p>Import password: <code>{{.Password}}</code></p>
-<a href="/client.mobileconfig">Download iPhone or iPad profile</a>
-<p>On iOS, open Settings and install the downloaded profile. Safari can then use the identity when a site requests a client certificate.</p>
-<p>Downloads are available for 10 minutes. Store the certificate and password securely.</p>
-{{else}}<p>This certificate lets this device access protected services away from home.</p>
-{{if not .Suggested}}<p>We could not find a hostname in reverse DNS. Enter a device name.</p>{{end}}
-<form method="post" action="/issue"><input type="hidden" name="csrf" value="{{.CSRF}}">
-<label>Device name <input name="name" value="{{.Suggested}}" maxlength="63" required {{if .Suggested}}readonly{{end}}></label>
-<button type="submit">Create certificate</button></form>{{end}}</body></html>`))
+//go:embed templates/index.html templates/client.mobileconfig
+var templates embed.FS
+
+var (
+	page    = template.Must(template.ParseFS(templates, "templates/index.html"))
+	profile = texttemplate.Must(texttemplate.New("client.mobileconfig").
+		Funcs(texttemplate.FuncMap{"xml": template.HTMLEscapeString}).
+		ParseFS(templates, "templates/client.mobileconfig"))
+)
 
 func (s *server) index(w http.ResponseWriter, r *http.Request, ip netip.Addr) {
 	_, current := s.session(r)
@@ -333,30 +326,10 @@ func randomUUID() (string, error) {
 }
 
 func writeProfile(w http.ResponseWriter, s *session, profileID, payloadID string) error {
-	var escapedName strings.Builder
-	if err := xml.EscapeText(&escapedName, []byte(s.name)); err != nil {
-		return err
-	}
-	_, err := fmt.Fprintf(w, `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-<key>PayloadContent</key><array><dict>
-<key>PayloadType</key><string>com.apple.security.pkcs12</string>
-<key>PayloadVersion</key><integer>1</integer>
-<key>PayloadIdentifier</key><string>family.paulus.otg.identity.%s</string>
-<key>PayloadUUID</key><string>%s</string>
-<key>PayloadDisplayName</key><string>Device identity: %s</string>
-<key>PayloadContent</key><data>%s</data>
-<key>Password</key><string>%s</string>
-</dict></array>
-<key>PayloadType</key><string>Configuration</string>
-<key>PayloadVersion</key><integer>1</integer>
-<key>PayloadIdentifier</key><string>family.paulus.otg.%s</string>
-<key>PayloadUUID</key><string>%s</string>
-<key>PayloadDisplayName</key><string>Device certificate: %s</string>
-</dict></plist>`, payloadID, payloadID, escapedName.String(), base64.StdEncoding.EncodeToString(s.p12),
-		s.password, profileID, profileID, escapedName.String())
-	return err
+	return profile.Execute(w, map[string]string{
+		"PayloadID": payloadID, "ProfileID": profileID, "Name": s.name,
+		"Data": base64.StdEncoding.EncodeToString(s.p12), "Password": s.password,
+	})
 }
 
 func main() {

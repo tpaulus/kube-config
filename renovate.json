@@ -64,6 +64,23 @@
     },
     {
       "matchPackageNames": [
+        "ghcr.io/tpaulus/certificate-enrollment"
+      ],
+      "pinDigests": true
+    },
+    {
+      "matchPackageNames": [
+        "ghcr.io/tpaulus/certificate-enrollment"
+      ],
+      "matchUpdateTypes": [
+        "pinDigest",
+        "digest"
+      ],
+      "automerge": true,
+      "minimumReleaseAge": "0 days"
+    },
+    {
+      "matchPackageNames": [
         "gotenberg/gotenberg"
       ],
       "allowedVersions": "<9"

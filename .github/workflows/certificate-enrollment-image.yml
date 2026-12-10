@@ -1,0 +1,60 @@
+---
+name: Certificate enrollment image
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'certificate-enrollment/*.go'
+      - 'certificate-enrollment/go.mod'
+      - 'certificate-enrollment/go.sum'
+      - 'certificate-enrollment/Dockerfile'
+      - 'certificate-enrollment/.dockerignore'
+      - 'certificate-enrollment/templates/**'
+      - '.github/workflows/certificate-enrollment-image.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'certificate-enrollment/**'
+      - 'argocd/applications/certificate-enrollment.yaml'
+      - '.github/workflows/certificate-enrollment-image.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: certificate-enrollment-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: certificate-enrollment/go.mod
+          cache-dependency-path: certificate-enrollment/go.sum
+      - name: Test
+        working-directory: certificate-enrollment
+        run: |
+          go test -race ./...
+          go vet ./...
+      - name: Build image
+        run: |
+          docker build \
+            --label org.opencontainers.image.source=https://github.com/${{ github.repository }} \
+            -t ghcr.io/tpaulus/certificate-enrollment:main \
+            -t ghcr.io/tpaulus/certificate-enrollment:sha-${{ github.sha }} \
+            certificate-enrollment
+      - name: Login to GHCR
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Publish image
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          docker push ghcr.io/tpaulus/certificate-enrollment:sha-${{ github.sha }}
+          docker push ghcr.io/tpaulus/certificate-enrollment:main

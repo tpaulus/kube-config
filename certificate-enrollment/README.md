@@ -24,10 +24,11 @@ anchor and requires issuing new client certificates.
 
 - The deployment references `ghcr.io/tpaulus/certificate-enrollment:main`. An
   image must be published and accessible to the cluster before the Argo CD
-  application can become healthy. Image publishing automation was not added
-  because permission to create the publishing workflow was denied. The `main`
-  tag is pulled when a pod starts; publishing a new image alone does not restart
-  existing pods.
+  application can become healthy. The image workflow publishes on pushes to
+  `main`; ensure the GHCR package is public or configure image pull credentials.
+  Renovate pins the digest once the image is available and updates it without a
+  release-age delay. The resulting manifest change triggers an Argo CD rollout;
+  publishing a new image alone does not restart existing pods.
 - ExternalDNS must create an internal A record for the ingress pointing to
   Traefik's `websecure` service. The ingress suppresses the public
   ExternalDNS controllers' hostname discovery; the separately configured

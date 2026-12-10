@@ -3,3 +3,6 @@
 !go.sum
 !*.go
 !*_test.go
+!templates/
+!templates/*.html
+!templates/*.mobileconfig

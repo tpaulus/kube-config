@@ -219,6 +219,41 @@ func request(s *server, method, path string, body io.Reader) *httptest.ResponseR
 	return w
 }
 
+func TestEmbeddedEnrollmentPage(t *testing.T) {
+	s := newServer(nil)
+	s.sessions["session"] = &session{csrf: "token", suggested: "phone", expires: time.Now().Add(time.Minute)}
+	w := request(s, http.MethodGet, "/", nil)
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `value="phone"`) ||
+		!strings.Contains(w.Body.String(), `value="token"`) || !strings.Contains(w.Body.String(), "readonly") {
+		t.Fatalf("enrollment page: %d %s", w.Code, w.Body)
+	}
+}
+
+func TestEmbeddedProfileEscapesXML(t *testing.T) {
+	w := httptest.NewRecorder()
+	if err := writeProfile(w, &session{name: `phone<&`, password: `a&b`, p12: []byte("identity")}, "profile", "payload"); err != nil {
+		t.Fatal(err)
+	}
+	decoder := xml.NewDecoder(w.Body)
+	var text []string
+	for {
+		token, err := decoder.Token()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if data, ok := token.(xml.CharData); ok {
+			text = append(text, string(data))
+		}
+	}
+	joined := strings.Join(text, "\n")
+	if !strings.Contains(joined, "phone<&") || !strings.Contains(joined, "a&b") {
+		t.Fatal("profile did not preserve escaped values")
+	}
+}
+
 func TestEnrollmentDownloadsSameIdentity(t *testing.T) {
 	caKey, ca := testCA(t, time.Now().Add(24*time.Hour))
 	s := newServer(testIssuer{caKey, ca})
