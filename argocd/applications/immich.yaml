@@ -17,6 +17,8 @@ spec:
       targetRevision: 0.13.4
       helm:
         releaseName: immich
+        # Chart schema uses an external $ref, which Helm cannot resolve
+        skipSchemaValidation: true
         values: |
           controllers:
             main:
