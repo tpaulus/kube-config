@@ -10,17 +10,26 @@
   <h1>Device certificate</h1>
   {{if .Password}}
   <p>Certificate for <strong>{{.Name}}</strong> is ready.</p>
-  <a href="/client.p12">Download certificate (.p12)</a>
   <p>Import password: <code>{{.Password}}</code></p>
-  <a href="/client.mobileconfig">Download iPhone or iPad profile</a>
+  <form method="post" action="/client.p12">
+    <input type="hidden" name="name" value="{{.Name}}">
+    <input type="hidden" name="password" value="{{.Password}}">
+    <input type="hidden" name="data" value="{{.Data}}">
+    <button type="submit">Download certificate (.p12)</button>
+  </form>
+  <form method="post" action="/client.mobileconfig">
+    <input type="hidden" name="name" value="{{.Name}}">
+    <input type="hidden" name="password" value="{{.Password}}">
+    <input type="hidden" name="data" value="{{.Data}}">
+    <button type="submit">Download iPhone or iPad profile</button>
+  </form>
   <p>On iOS, open Settings and install the downloaded profile. Safari can then use the identity when a site requests a client certificate.</p>
-  <p>Downloads are available for 10 minutes. Store the certificate and password securely.</p>
+  <p>Store the certificate and password securely.</p>
   {{else}}
   <p>This certificate lets this device access protected services away from home.</p>
   {{if not .Suggested}}<p>We could not find a hostname in reverse DNS. Enter a device name.</p>{{end}}
   <form method="post" action="/issue">
-    <input type="hidden" name="csrf" value="{{.CSRF}}">
-    <label>Device name <input name="name" value="{{.Suggested}}" maxlength="63" required {{if .Suggested}}readonly{{end}}></label>
+    <label>Device name <input name="name" value="{{.Suggested}}" maxlength="63" required></label>
     <button type="submit">Create certificate</button>
   </form>
   {{end}}

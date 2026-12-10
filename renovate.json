@@ -54,24 +54,14 @@
     },
     {
       "matchPackageNames": [
-        "ghcr.io/tpaulus/ansible-runner"
+        "ghcr.io/tpaulus/ansible-runner",
+        "ghcr.io/tpaulus/certificate-enrollment",
+        "ghcr.io/tpaulus/external-dns-bunny-webhook",
+        "ghcr.io/tpaulus/netbox-to-external-dns-controller",
+        "ghcr.io/tpaulus/opnsense-exporter",
+        "ghcr.io/tpaulus/simple-idp"
       ],
-      "matchUpdateTypes": [
-        "digest"
-      ],
-      "automerge": true,
-      "minimumReleaseAge": "0 days"
-    },
-    {
-      "matchPackageNames": [
-        "ghcr.io/tpaulus/certificate-enrollment"
-      ],
-      "pinDigests": true
-    },
-    {
-      "matchPackageNames": [
-        "ghcr.io/tpaulus/certificate-enrollment"
-      ],
+      "pinDigests": true,
       "matchUpdateTypes": [
         "pinDigest",
         "digest"

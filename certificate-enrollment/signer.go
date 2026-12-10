@@ -11,6 +11,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"log"
 	"time"
 
 	cmapi "github.com/cert-manager/cert-manager/pkg/apis/certmanager/v1"
@@ -87,7 +88,7 @@ func (s *signer) request(ctx context.Context, csr []byte, lifetime time.Duration
 		cleanup, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		if err := requests.Delete(cleanup, requestName, metav1.DeleteOptions{}); err != nil {
-			logError("delete certificate request", err)
+			log.Printf("delete certificate request: %v", err)
 		}
 	}()
 	err = wait.PollUntilContextCancel(ctx, time.Second, true, func(ctx context.Context) (bool, error) {

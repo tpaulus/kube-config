@@ -11,12 +11,14 @@ import (
 	"encoding/pem"
 	"encoding/xml"
 	"errors"
+	"html"
 	"io"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -27,6 +29,41 @@ import (
 	ktesting "k8s.io/client-go/testing"
 	"software.sslmate.com/src/go-pkcs12"
 )
+
+func testConfig() config {
+	return config{
+		HostName: "enrollment.test", ListenAddress: ":8080",
+		LocalNetwork: "10.0.0.0/8", TrustedProxyNetwork: "10.42.0.0/16",
+		DNSServer: "10.0.1.1:53",
+	}
+}
+
+func testServer(t *testing.T, i issuer) *server {
+	t.Helper()
+	s, err := newServer(i, testConfig())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func TestLoadConfigReadsEnvironment(t *testing.T) {
+	t.Setenv("HOST_NAME", "enrollment.example")
+	t.Setenv("LISTEN_ADDRESS", ":9090")
+	t.Setenv("LOCAL_NETWORK", "192.168.0.0/16")
+	t.Setenv("TRUSTED_PROXY_NETWORK", "172.16.0.0/12")
+	t.Setenv("DNS_SERVER", "192.168.1.1:53")
+
+	cfg, err := loadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.HostName != "enrollment.example" || cfg.ListenAddress != ":9090" ||
+		cfg.LocalNetwork != "192.168.0.0/16" || cfg.TrustedProxyNetwork != "172.16.0.0/12" ||
+		cfg.DNSServer != "192.168.1.1:53" {
+		t.Fatalf("unexpected configuration: %+v", cfg)
+	}
+}
 
 func testCA(t *testing.T, expiry time.Time) (*rsa.PrivateKey, *x509.Certificate) {
 	t.Helper()
@@ -137,6 +174,7 @@ func TestSignerCleansUpAfterAPIError(t *testing.T) {
 }
 
 func TestClientIP(t *testing.T) {
+	s := testServer(t, nil)
 	tests := []struct {
 		peer, forwarded string
 		allow           bool
@@ -148,10 +186,10 @@ func TestClientIP(t *testing.T) {
 		{"10.42.1.2:1234", "", false},
 	}
 	for _, tt := range tests {
-		r := httptest.NewRequest(http.MethodGet, "https://"+hostName, nil)
+		r := httptest.NewRequest(http.MethodGet, "https://"+s.hostName, nil)
 		r.RemoteAddr = tt.peer
 		r.Header.Set("X-Forwarded-For", tt.forwarded)
-		_, err := clientIP(r)
+		_, err := s.clientIP(r)
 		if (err == nil) != tt.allow {
 			t.Errorf("peer %s forwarded %q: %v", tt.peer, tt.forwarded, err)
 		}
@@ -159,7 +197,7 @@ func TestClientIP(t *testing.T) {
 }
 
 func TestReverseDNS(t *testing.T) {
-	s := newServer(nil)
+	s := testServer(t, nil)
 	ip := netip.MustParseAddr("10.0.1.20")
 	s.lookupAddr = func(context.Context, string) ([]string, error) {
 		return []string{"Phone.home.example."}, nil
@@ -206,12 +244,11 @@ func (i testIssuer) issue(_ context.Context, name string) (*rsa.PrivateKey, *x50
 }
 
 func request(s *server, method, path string, body io.Reader) *httptest.ResponseRecorder {
-	r := httptest.NewRequest(method, "https://"+hostName+path, body)
+	r := httptest.NewRequest(method, "https://"+s.hostName+path, body)
 	r.RemoteAddr = "10.42.0.2:12345"
 	r.Header.Set("X-Forwarded-For", "10.0.1.20")
-	r.AddCookie(&http.Cookie{Name: "enrollment", Value: "session"})
 	if method == http.MethodPost {
-		r.Header.Set("Origin", "https://"+hostName)
+		r.Header.Set("Origin", "https://"+s.hostName)
 		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	}
 	w := httptest.NewRecorder()
@@ -220,18 +257,22 @@ func request(s *server, method, path string, body io.Reader) *httptest.ResponseR
 }
 
 func TestEmbeddedEnrollmentPage(t *testing.T) {
-	s := newServer(nil)
-	s.sessions["session"] = &session{csrf: "token", suggested: "phone", expires: time.Now().Add(time.Minute)}
+	s := testServer(t, nil)
+	s.lookupAddr = func(context.Context, string) ([]string, error) {
+		return []string{"phone.home.example."}, nil
+	}
 	w := request(s, http.MethodGet, "/", nil)
-	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `value="phone"`) ||
-		!strings.Contains(w.Body.String(), `value="token"`) || !strings.Contains(w.Body.String(), "readonly") {
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `name="name" value="phone"`) ||
+		strings.Contains(w.Body.String(), "readonly") {
 		t.Fatalf("enrollment page: %d %s", w.Code, w.Body)
 	}
 }
 
 func TestEmbeddedProfileEscapesXML(t *testing.T) {
 	w := httptest.NewRecorder()
-	if err := writeProfile(w, &session{name: `phone<&`, password: `a&b`, p12: []byte("identity")}, "profile", "payload"); err != nil {
+	if err := writeProfile(w, enrollment{
+		name: `phone<&`, password: `a&b`, data: base64.StdEncoding.EncodeToString([]byte("identity")),
+	}, "profile", "payload"); err != nil {
 		t.Fatal(err)
 	}
 	decoder := xml.NewDecoder(w.Body)
@@ -256,16 +297,25 @@ func TestEmbeddedProfileEscapesXML(t *testing.T) {
 
 func TestEnrollmentDownloadsSameIdentity(t *testing.T) {
 	caKey, ca := testCA(t, time.Now().Add(24*time.Hour))
-	s := newServer(testIssuer{caKey, ca})
-	s.sessions["session"] = &session{csrf: "token", expires: time.Now().Add(time.Minute)}
-	form := url.Values{"csrf": {"token"}, "name": {"iphone"}}
+	s := testServer(t, testIssuer{caKey, ca})
+	s.lookupAddr = func(context.Context, string) ([]string, error) {
+		return []string{"phone.home.example."}, nil
+	}
+	form := url.Values{"name": {"iphone"}}
 	w := request(s, http.MethodPost, "/issue", strings.NewReader(form.Encode()))
-	if w.Code != http.StatusSeeOther {
+	if w.Code != http.StatusOK {
 		t.Fatalf("issue: %d %s", w.Code, w.Body)
 	}
-	password := s.sessions["session"].password
-	p12 := request(s, http.MethodGet, "/client.p12", nil)
-	profile := request(s, http.MethodGet, "/client.mobileconfig", nil)
+	downloadForm := url.Values{
+		"name":     {hiddenValue(t, w.Body.String(), "name")},
+		"password": {hiddenValue(t, w.Body.String(), "password")},
+		"data":     {hiddenValue(t, w.Body.String(), "data")},
+	}
+	password := downloadForm.Get("password")
+	// Downloads remain available when a replacement server handles the submitted form.
+	downloads := testServer(t, nil)
+	p12 := request(downloads, http.MethodPost, "/client.p12", strings.NewReader(downloadForm.Encode()))
+	profile := request(downloads, http.MethodPost, "/client.mobileconfig", strings.NewReader(downloadForm.Encode()))
 	if p12.Code != 200 || profile.Code != 200 || p12.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("download status: %d / %d", p12.Code, profile.Code)
 	}
@@ -296,19 +346,15 @@ func TestEnrollmentDownloadsSameIdentity(t *testing.T) {
 	if !strings.Contains(profile.Body.String(), "<string>"+password+"</string>") {
 		t.Fatal("profile is missing the PKCS#12 password")
 	}
-	if again := request(s, http.MethodPost, "/issue", strings.NewReader(form.Encode())); again.Code != http.StatusConflict {
-		t.Fatalf("repeated issuance: %d", again.Code)
-	}
 }
 
 func TestEnrollmentRejectsInvalidNameAndOrigin(t *testing.T) {
-	s := newServer(nil)
-	s.sessions["session"] = &session{csrf: "token", suggested: "phone", expires: time.Now().Add(time.Minute)}
-	form := url.Values{"csrf": {"token"}, "name": {"other"}}
+	s := testServer(t, nil)
+	form := url.Values{"name": {"bad_name"}}
 	if w := request(s, http.MethodPost, "/issue", strings.NewReader(form.Encode())); w.Code != http.StatusBadRequest {
-		t.Fatalf("accepted modified PTR name: %d", w.Code)
+		t.Fatalf("accepted invalid device name: %d", w.Code)
 	}
-	r := httptest.NewRequest(http.MethodPost, "https://"+hostName+"/issue", strings.NewReader(form.Encode()))
+	r := httptest.NewRequest(http.MethodPost, "https://"+s.hostName+"/issue", strings.NewReader(form.Encode()))
 	r.RemoteAddr = "10.42.0.2:12345"
 	r.Header.Set("X-Forwarded-For", "10.0.1.20")
 	r.Header.Set("Origin", "https://attacker.example")
@@ -317,4 +363,14 @@ func TestEnrollmentRejectsInvalidNameAndOrigin(t *testing.T) {
 	if w.Code != http.StatusForbidden {
 		t.Fatalf("accepted cross-origin request: %d", w.Code)
 	}
+}
+
+func hiddenValue(t *testing.T, body, name string) string {
+	t.Helper()
+	re := regexp.MustCompile(`name="` + regexp.QuoteMeta(name) + `" value="([^"]*)"`)
+	match := re.FindStringSubmatch(body)
+	if len(match) != 2 {
+		t.Fatalf("form field %q not found in response", name)
+	}
+	return html.UnescapeString(match[1])
 }

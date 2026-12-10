@@ -3,6 +3,7 @@ module github.com/tpaulus/kube-config/certificate-enrollment
 go 1.26.0
 
 require (
+	github.com/caarlos0/env/v11 v11.4.2
 	github.com/cert-manager/cert-manager v1.21.3
 	k8s.io/api v0.36.2
 	k8s.io/apimachinery v0.36.2

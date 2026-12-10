@@ -50,7 +50,9 @@ func TestDeploymentManifests(t *testing.T) {
 				target = &networkingv1.Ingress{}
 			case "Certificate":
 				target = &cmapi.Certificate{}
-			case "Middleware", "Application":
+			case "Middleware":
+				t.Fatal("obsolete enrollment middleware should not be deployed")
+			case "Application":
 				continue
 			default:
 				t.Fatalf("%s: unexpected kind %v", file, object["kind"])
@@ -59,9 +61,8 @@ func TestDeploymentManifests(t *testing.T) {
 				t.Fatalf("%s: %v", file, err)
 			}
 			if ingress, ok := target.(*networkingv1.Ingress); ok {
-				if ingress.Annotations["traefik.ingress.kubernetes.io/router.entrypoints"] != "websecure" ||
-					ingress.Annotations["external-dns.kubernetes.io/ingress-hostname-source"] != "annotation-only" {
-					t.Fatal("enrollment ingress is not restricted to the internal listener and DNS")
+				if len(ingress.Annotations) != 0 {
+					t.Fatal("enrollment ingress should use the border router's internal routing policy")
 				}
 			}
 		}
