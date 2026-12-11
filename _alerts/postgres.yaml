@@ -12,7 +12,7 @@ groups:
     annotations:
       summary: "PostgreSQL is down on {{$labels.namespace}}/{{ $labels.instance }}"
       description: "PostgreSQL has been down for more than 5 minutes on {{ $labels.instance }}"
-      dashboard: https://grafana.brickyard.whitestar.systems/d/000000039/postgresql-database?orgId=1&refresh=10s
+      dashboard: https://grafana.it.paulus.family/d/000000039/postgresql-database?orgId=1&refresh=10s
 
   # High database connections
   - alert: HighDatabaseConnections
@@ -23,7 +23,7 @@ groups:
     annotations:
       summary: "High database connections on {{$labels.namespace}}/{{ $labels.instance }}"
       description: "The number of database connections is over 80% of the maximum allowed connections for the last 5 minutes on {{ $labels.instance }} in {{$labels.namespace}}"
-      dashboard: https://grafana.brickyard.whitestar.systems/d/000000039/postgresql-database?orgId=1&refresh=10s
+      dashboard: https://grafana.it.paulus.family/d/000000039/postgresql-database?orgId=1&refresh=10s
 
   # High database deadlocks
   - alert: HighDatabaseDeadlocks
@@ -34,4 +34,4 @@ groups:
     annotations:
       summary: "High database deadlocks on {{$labels.namespace}}/{{ $labels.instance }}"
       description: "The number of database deadlocks is increasing for the last 5 minutes on {{ $labels.instance }} in {{$labels.namespace}}"
-      dashboard: https://grafana.brickyard.whitestar.systems/d/000000039/postgresql-database?orgId=1&refresh=10s
+      dashboard: https://grafana.it.paulus.family/d/000000039/postgresql-database?orgId=1&refresh=10s

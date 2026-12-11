@@ -12,7 +12,7 @@ groups:
           summary: '{{ $labels.share }} Not Being Backed Up'
           description: It has been over 6 hours since {{ $labels.share }} has been
             backed up to the B2 Bucket {{ $labels.bucket_name }}
-          dashboard: https://grafana.brickyard.whitestar.systems/d/p1er_aLVk/backups?orgId=1
+          dashboard: https://grafana.it.paulus.family/d/p1er_aLVk/backups?orgId=1
       - alert: Share Cleanup Missing
         expr: time() - max(b2_cleanup_completed{}) by (share, bucket_name) > 21600
         for: 1m
@@ -22,7 +22,7 @@ groups:
           summary: '{{ $labels.share }} Not Being Cleaned Up'
           description: It has been over 6 hours since {{ $labels.share }} has been
             cleaned up against the B2 Bucket {{ $labels.bucket_name }}
-          dashboard: https://grafana.brickyard.whitestar.systems/d/p1er_aLVk/backups?orgId=1
+          dashboard: https://grafana.it.paulus.family/d/p1er_aLVk/backups?orgId=1
   - name: ShareIntegrity
     rules:
       - alert: Share Integrity Check Failed
@@ -77,7 +77,7 @@ groups:
           summary: 'Server Backups not replicated off site'
           description: It has been over 2 hours since the Server Backups has been
             backed up to B2. This job is expected to run hourly.
-          dashboard: https://grafana.brickyard.whitestar.systems/d/p1er_aLVk/backups?orgId=1
+          dashboard: https://grafana.it.paulus.family/d/p1er_aLVk/backups?orgId=1
   - name: NASMaintenance
     rules:
       # Central anchor survives disappearance of the NAS and its discovery target.
