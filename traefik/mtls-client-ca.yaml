@@ -4,6 +4,8 @@ kind: Issuer
 metadata:
   name: mtls-client-selfsigned
   namespace: traefik
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
 spec:
   selfSigned: {}
 ---
@@ -40,6 +42,41 @@ spec:
   ca:
     secretName: mtls-client-ca
 ---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: carr-mtls-client-ca
+  namespace: traefik
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  secretName: carr-mtls-client-ca
+  commonName: Carr Family mTLS Client CA
+  duration: 87600h0m0s
+  renewBefore: 720h0m0s
+  isCA: true
+  privateKey:
+    algorithm: RSA
+    size: 4096
+  subject:
+    organizations:
+      - Carr Family
+  usages:
+    - cert sign
+    - crl sign
+  issuerRef:
+    name: mtls-client-selfsigned
+    kind: Issuer
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: carr-mtls-client-ca
+  namespace: traefik
+spec:
+  ca:
+    secretName: carr-mtls-client-ca
+---
 apiVersion: traefik.io/v1alpha1
 kind: TLSOption
 metadata:
@@ -49,4 +86,5 @@ spec:
   clientAuth:
     secretNames:
       - mtls-client-ca
+      - carr-mtls-client-ca
     clientAuthType: RequireAndVerifyClientCert

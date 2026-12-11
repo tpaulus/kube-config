@@ -7,15 +7,18 @@ which the user can edit before requesting a certificate.
 
 The hostname, listen address, permitted client and proxy networks, and DNS
 server are configurable with `HOST_NAME`, `LISTEN_ADDRESS`, `LOCAL_NETWORK`,
-`TRUSTED_PROXY_NETWORK`, and `DNS_SERVER`. `CERTIFICATE_ORGANIZATION`,
-`CERTIFICATE_DURATION`, `ISSUER_NAMESPACE`, and `ISSUER_NAME` configure signed
-certificate requests. Their deployment values are in `k8s/enrollment.yaml`;
+`TRUSTED_PROXY_NETWORK`, and `DNS_SERVER`. `CERTIFICATE_DURATION` and
+`ISSUER_NAMESPACE` configure signed certificate requests. `CA_OPTIONS` is a
+required JSON array of objects with `name`, `issuer`, `organization`, and
+optional IPv4 `network` fields. The most specific matching network selects the
+default; clients outside all configured networks must choose explicitly. Users
+can select either CA regardless of their network. Deployment values are in `k8s/enrollment.yaml`;
 the default certificate duration is 2.5 years. Traefik entrypoint selection
 and internal-only access are handled by the border router rather than ingress
 annotations or middleware.
 
-The app requests a client-auth certificate from the existing
-`traefik/mtls-client-ca` cert-manager Issuer. It never mounts or reads the CA
+The app requests a client-auth certificate from the selected cert-manager Issuer
+in `traefik`. It never mounts or reads the CA
 private key. It checks the signed certificate against the CA returned by
 cert-manager and reissues when needed to keep the lifetime within that CA's
 expiration. CertificateRequests are deleted after use. The issued PKCS#12 data
@@ -51,6 +54,9 @@ anchor and requires issuing new client certificates.
 - The cert-manager built-in approver must approve requests for this Issuer. The
   service account can create and delete CertificateRequests in `traefik`; a
   compromised app can request certificates through the issuer.
+- The protected Traefik entrypoint trusts both CAs. The SSO endpoint trusts
+  only the Paulus CA, so Carr certificates cannot be used there. Network
+  defaults are convenience only, not authorization boundaries.
 
 ## Security and SSO
 

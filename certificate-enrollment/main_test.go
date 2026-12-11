@@ -35,18 +35,17 @@ func testConfig() config {
 	return config{
 		HostName: "enrollment.test", ListenAddress: ":8080",
 		LocalNetwork: "10.0.0.0/8", TrustedProxyNetwork: "10.42.0.0/16",
-		DNSServer:               "10.0.1.1:53",
-		CertificateOrganization: "Test Organization", CertificateDuration: 21900 * time.Hour,
-		IssuerNamespace: "traefik", IssuerName: "mtls-client-ca",
+		DNSServer:           "10.0.1.1:53",
+		CertificateDuration: 21900 * time.Hour, IssuerNamespace: "traefik",
+		CAOptions: `[{"name":"Paulus Family","issuer":"mtls-client-ca","organization":"Test Organization","network":"10.0.0.0/9"},{"name":"Carr Family","issuer":"carr-mtls-client-ca","organization":"Carr Family","network":"10.128.0.0/16"}]`,
 	}
 }
 
 func testSigner(client cmclient.Interface) *signer {
 	cfg := testConfig()
 	return &signer{
-		client: client, organization: cfg.CertificateOrganization,
+		client:   client,
 		duration: cfg.CertificateDuration, issuerNamespace: cfg.IssuerNamespace,
-		issuer: cfg.IssuerName,
 	}
 }
 
@@ -65,10 +64,9 @@ func TestLoadConfigReadsEnvironment(t *testing.T) {
 	t.Setenv("LOCAL_NETWORK", "192.168.0.0/16")
 	t.Setenv("TRUSTED_PROXY_NETWORK", "172.16.0.0/12")
 	t.Setenv("DNS_SERVER", "192.168.1.1:53")
-	t.Setenv("CERTIFICATE_ORGANIZATION", "Test Org")
 	t.Setenv("CERTIFICATE_DURATION", "36h")
 	t.Setenv("ISSUER_NAMESPACE", "certificates")
-	t.Setenv("ISSUER_NAME", "test-issuer")
+	t.Setenv("CA_OPTIONS", `[{"name":"Test","issuer":"test-issuer","organization":"Test Org","network":"192.168.0.0/16"}]`)
 
 	cfg, err := loadConfig()
 	if err != nil {
@@ -76,10 +74,23 @@ func TestLoadConfigReadsEnvironment(t *testing.T) {
 	}
 	if cfg.HostName != "enrollment.example" || cfg.ListenAddress != ":9090" ||
 		cfg.LocalNetwork != "192.168.0.0/16" || cfg.TrustedProxyNetwork != "172.16.0.0/12" ||
-		cfg.DNSServer != "192.168.1.1:53" || cfg.CertificateOrganization != "Test Org" ||
+		cfg.DNSServer != "192.168.1.1:53" ||
 		cfg.CertificateDuration != 36*time.Hour || cfg.IssuerNamespace != "certificates" ||
-		cfg.IssuerName != "test-issuer" {
+		!strings.Contains(cfg.CAOptions, "test-issuer") {
 		t.Fatalf("unexpected configuration: %+v", cfg)
+	}
+}
+
+func TestCAOptionsValidation(t *testing.T) {
+	for _, raw := range []string{
+		`[]`, `invalid`,
+		`[{"name":"A","issuer":"a","organization":"A","network":"invalid"}]`,
+		`[{"name":"A","issuer":"a","organization":"A"},{"name":"B","issuer":"a","organization":"B"}]`,
+		`[{"name":"A","issuer":"a","organization":"A","network":"10.0.0.0/8"},{"name":"B","issuer":"b","organization":"B","network":"10.1.0.0/8"}]`,
+	} {
+		if _, err := parseCAOptions(raw); err == nil {
+			t.Errorf("accepted invalid CA_OPTIONS %s", raw)
+		}
 	}
 }
 
@@ -159,7 +170,7 @@ func TestSignerCapsValidityAndCleansRequests(t *testing.T) {
 		return true, nil, nil
 	})
 	s := testSigner(client)
-	key, cert, err := s.issue(context.Background(), "phone")
+	key, cert, err := s.issue(context.Background(), "phone", caOption{Issuer: "mtls-client-ca", Organization: "Test Organization"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,6 +190,17 @@ func TestSignerCleansUpAfterAPIError(t *testing.T) {
 	deleted := false
 	client.PrependReactor("create", "certificaterequests", func(action ktesting.Action) (bool, runtime.Object, error) {
 		request := action.(ktesting.CreateAction).GetObject().(*cmapi.CertificateRequest).DeepCopy()
+		if request.Spec.IssuerRef.Name != "carr-mtls-client-ca" {
+			t.Fatalf("unexpected issuer: %s", request.Spec.IssuerRef.Name)
+		}
+		block, _ := pem.Decode(request.Spec.Request)
+		if block == nil {
+			t.Fatal("invalid CSR PEM")
+		}
+		csr, err := x509.ParseCertificateRequest(block.Bytes)
+		if err != nil || len(csr.Subject.Organization) != 1 || csr.Subject.Organization[0] != "Carr Family" {
+			t.Fatalf("unexpected CSR: %v, %v", csr, err)
+		}
 		request.Name = "device-test"
 		return true, request, nil
 	})
@@ -189,7 +211,7 @@ func TestSignerCleansUpAfterAPIError(t *testing.T) {
 		deleted = true
 		return true, nil, nil
 	})
-	_, _, err := testSigner(client).issue(context.Background(), "phone")
+	_, _, err := testSigner(client).issue(context.Background(), "phone", caOption{Issuer: "carr-mtls-client-ca", Organization: "Carr Family"})
 	if err == nil || !deleted {
 		t.Fatalf("error %v, deleted %v", err, deleted)
 	}
@@ -208,7 +230,7 @@ func TestClientIP(t *testing.T) {
 		{"10.42.1.2:1234", "", false},
 	}
 	for _, tt := range tests {
-		r := httptest.NewRequest(http.MethodGet, "https://"+s.hostName, nil)
+		r := httptest.NewRequest(http.MethodGet, "https://"+s.hostName+"/", nil)
 		r.RemoteAddr = tt.peer
 		r.Header.Set("X-Forwarded-For", tt.forwarded)
 		_, err := s.clientIP(r)
@@ -247,7 +269,7 @@ type testIssuer struct {
 	ca    *x509.Certificate
 }
 
-func (i testIssuer) issue(_ context.Context, name string) (*rsa.PrivateKey, *x509.Certificate, error) {
+func (i testIssuer) issue(_ context.Context, name string, _ caOption) (*rsa.PrivateKey, *x509.Certificate, error) {
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
 		return nil, nil, err
@@ -290,6 +312,68 @@ func TestEmbeddedEnrollmentPage(t *testing.T) {
 	}
 }
 
+func TestCADefaults(t *testing.T) {
+	s := testServer(t, nil)
+	s.lookupAddr = func(context.Context, string) ([]string, error) { return nil, nil }
+	for _, tt := range []struct{ ip, selected string }{
+		{"10.0.0.1", "mtls-client-ca"},
+		{"10.127.255.255", "mtls-client-ca"},
+		{"10.128.0.1", "carr-mtls-client-ca"},
+		{"10.128.255.255", "carr-mtls-client-ca"},
+		{"10.129.0.1", ""},
+	} {
+		r := httptest.NewRequest(http.MethodGet, "https://"+s.hostName+"/", nil)
+		r.RemoteAddr = "10.42.0.2:12345"
+		r.Header.Set("X-Forwarded-For", tt.ip)
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, r)
+		if w.Code != http.StatusOK {
+			t.Fatalf("%s: status %d", tt.ip, w.Code)
+		}
+		for _, issuer := range []string{"mtls-client-ca", "carr-mtls-client-ca"} {
+			selected := strings.Contains(w.Body.String(), `value="`+issuer+`" selected`)
+			if selected != (issuer == tt.selected) {
+				t.Errorf("%s: issuer %s selected=%v", tt.ip, issuer, selected)
+			}
+		}
+	}
+}
+
+type recordingIssuer struct{ selected caOption }
+
+func (i *recordingIssuer) issue(_ context.Context, _ string, ca caOption) (*rsa.PrivateKey, *x509.Certificate, error) {
+	i.selected = ca
+	return nil, nil, errors.New("stop after recording selection")
+}
+
+func TestCASelection(t *testing.T) {
+	signer := &recordingIssuer{}
+	s := testServer(t, signer)
+	for _, tt := range []struct {
+		cas    []string
+		status int
+	}{
+		{[]string{"mtls-client-ca"}, http.StatusBadGateway},
+		{[]string{"carr-mtls-client-ca"}, http.StatusBadGateway},
+		{nil, http.StatusBadRequest},
+		{[]string{"unknown"}, http.StatusBadRequest},
+		{[]string{"mtls-client-ca", "carr-mtls-client-ca"}, http.StatusBadRequest},
+	} {
+		signer.selected = caOption{}
+		form := url.Values{"name": {"phone"}, "ca": tt.cas}
+		w := request(s, http.MethodPost, "/issue", strings.NewReader(form.Encode()))
+		if w.Code != tt.status {
+			t.Fatalf("CA %v: status %d", tt.cas, w.Code)
+		}
+		if tt.status == http.StatusBadGateway && (signer.selected.Issuer != tt.cas[0] || signer.selected.Organization == "") {
+			t.Fatalf("CA %v: selected %+v", tt.cas, signer.selected)
+		}
+		if tt.status == http.StatusBadRequest && signer.selected.Issuer != "" {
+			t.Fatalf("invalid CA %v reached signer", tt.cas)
+		}
+	}
+}
+
 func TestEmbeddedProfileEscapesXML(t *testing.T) {
 	w := httptest.NewRecorder()
 	if err := writeProfile(w, enrollment{
@@ -323,7 +407,7 @@ func TestEnrollmentDownloadsSameIdentity(t *testing.T) {
 	s.lookupAddr = func(context.Context, string) ([]string, error) {
 		return []string{"phone.home.example."}, nil
 	}
-	form := url.Values{"name": {"iphone"}}
+	form := url.Values{"name": {"iphone"}, "ca": {"mtls-client-ca"}}
 	w := request(s, http.MethodPost, "/issue", strings.NewReader(form.Encode()))
 	if w.Code != http.StatusOK {
 		t.Fatalf("issue: %d %s", w.Code, w.Body)

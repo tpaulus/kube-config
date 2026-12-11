@@ -8,7 +8,9 @@ import (
 	"embed"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"html/template"
 	"log"
 	"net"
@@ -26,15 +28,53 @@ import (
 var deviceName = regexp.MustCompile(`^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$`)
 
 type config struct {
-	HostName                string        `env:"HOST_NAME" envDefault:"otg.it.paulus.family"`
-	ListenAddress           string        `env:"LISTEN_ADDRESS" envDefault:":8080"`
-	LocalNetwork            string        `env:"LOCAL_NETWORK" envDefault:"10.0.0.0/8"`
-	TrustedProxyNetwork     string        `env:"TRUSTED_PROXY_NETWORK" envDefault:"10.42.0.0/16"`
-	DNSServer               string        `env:"DNS_SERVER" envDefault:"10.0.1.1:53"`
-	CertificateOrganization string        `env:"CERTIFICATE_ORGANIZATION" envDefault:"Paulus Family"`
-	CertificateDuration     time.Duration `env:"CERTIFICATE_DURATION" envDefault:"21900h"`
-	IssuerNamespace         string        `env:"ISSUER_NAMESPACE" envDefault:"traefik"`
-	IssuerName              string        `env:"ISSUER_NAME" envDefault:"mtls-client-ca"`
+	HostName            string        `env:"HOST_NAME" envDefault:"otg.it.paulus.family"`
+	ListenAddress       string        `env:"LISTEN_ADDRESS" envDefault:":8080"`
+	LocalNetwork        string        `env:"LOCAL_NETWORK" envDefault:"10.0.0.0/8"`
+	TrustedProxyNetwork string        `env:"TRUSTED_PROXY_NETWORK" envDefault:"10.42.0.0/16"`
+	DNSServer           string        `env:"DNS_SERVER" envDefault:"10.0.1.1:53"`
+	CertificateDuration time.Duration `env:"CERTIFICATE_DURATION" envDefault:"21900h"`
+	IssuerNamespace     string        `env:"ISSUER_NAMESPACE" envDefault:"traefik"`
+	CAOptions           string        `env:"CA_OPTIONS,required"`
+}
+
+type caOption struct {
+	Name         string `json:"name"`
+	Issuer       string `json:"issuer"`
+	Organization string `json:"organization"`
+	Network      string `json:"network"`
+	network      netip.Prefix
+}
+
+func parseCAOptions(raw string) ([]caOption, error) {
+	var options []caOption
+	if err := json.Unmarshal([]byte(raw), &options); err != nil {
+		return nil, fmt.Errorf("parse CA_OPTIONS: %w", err)
+	}
+	if len(options) == 0 {
+		return nil, errors.New("CA_OPTIONS must contain at least one CA")
+	}
+	seen := make(map[string]bool)
+	for i := range options {
+		ca := &options[i]
+		if ca.Name == "" || ca.Issuer == "" || ca.Organization == "" || seen[ca.Issuer] {
+			return nil, errors.New("each CA must have a name, unique issuer, and organization")
+		}
+		seen[ca.Issuer] = true
+		if ca.Network != "" {
+			network, err := netip.ParsePrefix(ca.Network)
+			if err != nil || !network.Addr().Is4() {
+				return nil, fmt.Errorf("invalid network for CA %q", ca.Name)
+			}
+			ca.network = network.Masked()
+			for j := 0; j < i; j++ {
+				if options[j].network == ca.network {
+					return nil, fmt.Errorf("duplicate default network for CA %q", ca.Name)
+				}
+			}
+		}
+	}
+	return options, nil
 }
 
 func loadConfig() (config, error) {
@@ -54,15 +94,17 @@ func loadConfig() (config, error) {
 	if _, _, err := net.SplitHostPort(cfg.ListenAddress); err != nil {
 		return config{}, err
 	}
-	if cfg.CertificateOrganization == "" || cfg.CertificateDuration <= 0 ||
-		cfg.IssuerNamespace == "" || cfg.IssuerName == "" {
-		return config{}, errors.New("certificate organization, positive duration, and issuer name and namespace are required")
+	if cfg.CertificateDuration <= 0 || cfg.IssuerNamespace == "" {
+		return config{}, errors.New("positive certificate duration and issuer namespace are required")
+	}
+	if _, err := parseCAOptions(cfg.CAOptions); err != nil {
+		return config{}, err
 	}
 	return cfg, nil
 }
 
 type issuer interface {
-	issue(context.Context, string) (*rsa.PrivateKey, *x509.Certificate, error)
+	issue(context.Context, string, caOption) (*rsa.PrivateKey, *x509.Certificate, error)
 }
 
 type enrollment struct {
@@ -75,6 +117,7 @@ type server struct {
 	hostName            string
 	localNetwork        netip.Prefix
 	trustedProxyNetwork netip.Prefix
+	cas                 []caOption
 }
 
 func randomToken(n int) (string, error) {
@@ -94,12 +137,16 @@ func newServer(i issuer, cfg config) (*server, error) {
 	if err != nil {
 		return nil, err
 	}
+	cas, err := parseCAOptions(cfg.CAOptions)
+	if err != nil {
+		return nil, err
+	}
 	resolver := &net.Resolver{PreferGo: true, Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, network, cfg.DNSServer)
 	}}
 	return &server{
 		signer: i, lookupAddr: resolver.LookupAddr, hostName: cfg.HostName,
-		localNetwork: localNetwork, trustedProxyNetwork: trustedProxyNetwork,
+		localNetwork: localNetwork, trustedProxyNetwork: trustedProxyNetwork, cas: cas,
 	}, nil
 }
 
@@ -190,7 +237,16 @@ func (s *server) index(w http.ResponseWriter, r *http.Request, ip netip.Addr) {
 		log.Printf("reverse DNS lookup: %v", err)
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if err := page.Execute(w, map[string]string{"Suggested": name}); err != nil {
+	defaultIssuer := ""
+	bestBits := -1
+	for _, ca := range s.cas {
+		if ca.network.IsValid() && ca.network.Contains(ip) && ca.network.Bits() > bestBits {
+			defaultIssuer, bestBits = ca.Issuer, ca.network.Bits()
+		}
+	}
+	if err := page.Execute(w, map[string]any{
+		"Suggested": name, "DefaultIssuer": defaultIssuer, "CAs": s.cas,
+	}); err != nil {
 		log.Printf("render enrollment page: %v", err)
 	}
 }
@@ -206,9 +262,20 @@ func (s *server) issue(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Device name must be a DNS hostname label", http.StatusBadRequest)
 		return
 	}
+	var selected *caOption
+	for i := range s.cas {
+		if s.cas[i].Issuer == r.PostForm.Get("ca") {
+			selected = &s.cas[i]
+			break
+		}
+	}
+	if selected == nil || len(r.PostForm["ca"]) != 1 {
+		http.Error(w, "Select a valid certificate authority", http.StatusBadRequest)
+		return
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 	defer cancel()
-	key, cert, err := s.signer.issue(ctx, name)
+	key, cert, err := s.signer.issue(ctx, name, *selected)
 	if err != nil {
 		log.Printf("issue certificate: %v", err)
 		http.Error(w, "Certificate issuance failed. Please try again or contact the administrator.", http.StatusBadGateway)

@@ -30,6 +30,12 @@
   {{if not .Suggested}}<p>We could not find a hostname in reverse DNS. Enter a device name.</p>{{end}}
   <form method="post" action="/issue">
     <label>Device name <input name="name" value="{{.Suggested}}" maxlength="63" required></label>
+    <label>Certificate authority
+      <select name="ca" required>
+        <option value="">Select a certificate authority</option>
+        {{range .CAs}}<option value="{{.Issuer}}" {{if eq .Issuer $.DefaultIssuer}}selected{{end}}>{{.Name}}</option>{{end}}
+      </select>
+    </label>
     <button type="submit">Create certificate</button>
   </form>
   {{end}}

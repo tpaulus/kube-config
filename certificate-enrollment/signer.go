@@ -23,10 +23,9 @@ import (
 )
 
 type signer struct {
-	client                  cmclient.Interface
-	organization            string
-	duration                time.Duration
-	issuerNamespace, issuer string
+	client          cmclient.Interface
+	duration        time.Duration
+	issuerNamespace string
 }
 
 func newSigner(cfg config) (*signer, error) {
@@ -39,36 +38,35 @@ func newSigner(cfg config) (*signer, error) {
 		return nil, err
 	}
 	return &signer{
-		client: client, organization: cfg.CertificateOrganization,
+		client:   client,
 		duration: cfg.CertificateDuration, issuerNamespace: cfg.IssuerNamespace,
-		issuer: cfg.IssuerName,
 	}, nil
 }
 
-func (s *signer) issue(ctx context.Context, name string) (*rsa.PrivateKey, *x509.Certificate, error) {
+func (s *signer) issue(ctx context.Context, name string, ca caOption) (*rsa.PrivateKey, *x509.Certificate, error) {
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
 		return nil, nil, err
 	}
 	csr, err := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{
-		Subject: pkix.Name{CommonName: name, Organization: []string{s.organization}},
+		Subject: pkix.Name{CommonName: name, Organization: []string{ca.Organization}},
 	}, key)
 	if err != nil {
 		return nil, nil, err
 	}
 	lifetime := s.duration
 	for range 3 {
-		cert, ca, err := s.request(ctx, csr, lifetime)
+		cert, caCert, err := s.request(ctx, csr, lifetime, ca.Issuer)
 		if err != nil {
 			return nil, nil, err
 		}
-		if err := validateCertificate(cert, ca, key, name); err != nil {
+		if err := validateCertificate(cert, caCert, key, name); err != nil {
 			return nil, nil, err
 		}
-		if !cert.NotAfter.After(ca.NotAfter) {
+		if !cert.NotAfter.After(caCert.NotAfter) {
 			return key, cert, nil
 		}
-		lifetime = (time.Until(ca.NotAfter) - 5*time.Minute).Truncate(time.Second)
+		lifetime = (time.Until(caCert.NotAfter) - 5*time.Minute).Truncate(time.Second)
 		if lifetime < time.Hour {
 			return nil, nil, errors.New("client CA expires too soon")
 		}
@@ -76,14 +74,14 @@ func (s *signer) issue(ctx context.Context, name string) (*rsa.PrivateKey, *x509
 	return nil, nil, errors.New("client CA changed during issuance; retry")
 }
 
-func (s *signer) request(ctx context.Context, csr []byte, lifetime time.Duration) (*x509.Certificate, *x509.Certificate, error) {
+func (s *signer) request(ctx context.Context, csr []byte, lifetime time.Duration, issuer string) (*x509.Certificate, *x509.Certificate, error) {
 	requests := s.client.CertmanagerV1().CertificateRequests(s.issuerNamespace)
 	request, err := requests.Create(ctx, &cmapi.CertificateRequest{
 		ObjectMeta: metav1.ObjectMeta{GenerateName: "device-enrollment-"},
 		Spec: cmapi.CertificateRequestSpec{
 			Request:   pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE REQUEST", Bytes: csr}),
 			Duration:  &metav1.Duration{Duration: lifetime},
-			IssuerRef: cmmeta.IssuerReference{Name: s.issuer, Kind: "Issuer"},
+			IssuerRef: cmmeta.IssuerReference{Name: issuer, Kind: "Issuer"},
 			Usages:    []cmapi.KeyUsage{cmapi.UsageDigitalSignature, cmapi.UsageKeyEncipherment, cmapi.UsageClientAuth},
 		},
 	}, metav1.CreateOptions{})
