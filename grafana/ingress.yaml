@@ -20,32 +20,15 @@ spec:
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
-  name: grafana-brickyard-whitestar-systems
+  name: grafana-ext-cert
 spec:
-  secretName: grafana-brickyard-whitestar-systems-cert
+  secretName: grafana-ext-cert
   duration: 2160h0m0s
   dnsNames:
-    - grafana.brickyard.whitestar.systems
+    - grafana.it.paulus.family
   issuerRef:
     name: letsencrypt-bunny-prod
     kind: ClusterIssuer
----
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: grafana
-spec:
-  rules:
-    - host: grafana.ing.k3s.brickyard.whitestar.systems
-      http:
-        paths:
-          - pathType: Prefix
-            path: /
-            backend:
-              service:
-                name: grafana
-                port:
-                  number: 3000
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
@@ -56,10 +39,10 @@ metadata:
 spec:
   tls:
     - hosts:
-        - grafana.brickyard.whitestar.systems
-      secretName: grafana-brickyard-whitestar-systems-cert
+        - grafana.it.paulus.family
+      secretName: grafana-ext-cert
   rules:
-    - host: grafana.brickyard.whitestar.systems
+    - host: grafana.it.paulus.family
       http:
         paths:
           - backend:

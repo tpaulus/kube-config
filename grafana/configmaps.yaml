@@ -6,7 +6,7 @@ metadata:
 data:
   grafana.ini: |
     [server]
-    root_url = https://grafana.brickyard.whitestar.systems/
+    root_url = https://grafana.it.paulus.family/
     [users]
     allow_sign_up = false
     auto_assign_org = true
@@ -14,21 +14,6 @@ data:
     [auth]
     disable_login_form = true
     oauth_auto_login = true
-    [auth.generic_oauth]
-    enabled = true
-    name = Simple IDP
-    client_id = grafana
-    client_secret = $__env{GRAFANA_OIDC_CLIENT_SECRET}
-    scopes = openid profile email groups
-    auth_url = https://sso.paulus.family/authorize
-    token_url = https://sign-on-config.paulus.family/token
-    api_url = https://sign-on-config.paulus.family/userinfo
-    login_attribute_path = preferred_username
-    name_attribute_path = name
-    email_attribute_path = email
-    auto_sign_up = true
-    use_pkce = false
-    skip_org_role_sync = true
 ---
 apiVersion: v1
 kind: ConfigMap
