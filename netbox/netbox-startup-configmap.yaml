@@ -104,7 +104,7 @@ data:
         groups = response.get('groups', [])
 
         # Add all groups from oAuth token
-        for group in groups:
+        for group in groups if group.startswith('netbox_') else []:
             group, created = Group.objects.get_or_create(name=group)
             group.users.add(user)
     def remove_groups(response, user, backend, *args, **kwargs):
