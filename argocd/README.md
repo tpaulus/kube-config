@@ -1,4 +1,9 @@
-# Argo CD GitHub webhooks
+# Argo CD
+
+Use `argocd login argocd.it.paulus.family --grpc-web` for CLI access through
+the Kubernetes Ingress.
+
+## GitHub webhooks
 
 The GitHub webhook endpoint is exposed at
 `https://argocd-webhook.ing.k3s.brickyard.whitestar.systems/api/webhook` on
