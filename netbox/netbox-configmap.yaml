@@ -20,7 +20,6 @@ data:
   EMAIL_USERNAME: ''
   EMAIL_PASSWORD: ''
   # EXEMPT_VIEW_PERMISSIONS: ''
-  # LOGIN_REQUIRED: "true"
   MEDIA_ROOT: /opt/netbox/netbox/media
   METRICS_ENABLED: 'true'
   # NETBOX_USERNAME: guest

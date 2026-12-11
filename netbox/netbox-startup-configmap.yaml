@@ -37,6 +37,7 @@ data:
     SOCIAL_AUTH_OIDC_OIDC_ENDPOINT = environ.get('SOCIAL_AUTH_OIDC_OIDC_ENDPOINT')
     SOCIAL_AUTH_OIDC_KEY = environ.get('SOCIAL_AUTH_OIDC_KEY')
     SOCIAL_AUTH_OIDC_SECRET = environ.get('SOCIAL_AUTH_OIDC_SECRET')
+    SOCIAL_AUTH_OIDC_SCOPE = ['groups']
     LOGOUT_REDIRECT_URL = environ.get('LOGOUT_REDIRECT_URL')
     SOCIAL_AUTH_PIPELINE = (
         ###################
@@ -100,22 +101,14 @@ data:
     class AuthFailed(Exception):
         pass
     def add_groups(response, user, backend, *args, **kwargs):
-        try:
-            groups = response['groups']
-        except KeyError:
-            pass
+        groups = response.get('groups', [])
 
         # Add all groups from oAuth token
         for group in groups:
             group, created = Group.objects.get_or_create(name=group)
             group.users.add(user)
     def remove_groups(response, user, backend, *args, **kwargs):
-        try:
-            groups = response['groups']
-        except KeyError:
-            # Remove all groups if no groups in oAuth token
-            user.groups.clear()
-            pass
+        groups = response.get('groups', [])
 
         # Get all groups of user
         user_groups = [item.name for item in user.groups.all()]
@@ -127,16 +120,7 @@ data:
             group = Group.objects.get(name=delete_group)
             group.users.remove(user)
     def set_roles(response, user, backend, *args, **kwargs):
-        # Remove Roles temporary
-        user.is_superuser = False
-        user.is_staff = False
-        try:
-            groups = response['groups']
-        except KeyError:
-            # When no groups are set
-            # save the user without Roles
-            user.save()
-            pass
+        groups = response.get('groups', [])
 
         # Set roles is role (superuser or staff) is in groups
         user.is_superuser = True if 'netbox_admin' in groups else False
