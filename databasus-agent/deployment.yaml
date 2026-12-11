@@ -37,7 +37,7 @@ spec:
           emptyDir: {}
       containers:
         - name: docker
-          image: docker:29.10.2-dind@sha256:eb37f58646a901dc7727cf448cae36daaefaba79de33b5058dab79aa4c04aefb
+          image: docker:29.10.1-dind@sha256:788c403e819858c41171119a6fa32ac79431d3ea5b50596a9712a5a7db5a1679
           imagePullPolicy: IfNotPresent
           securityContext:
             privileged: true
