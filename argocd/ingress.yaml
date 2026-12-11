@@ -7,28 +7,30 @@ metadata:
 spec:
   minVersion: VersionTLS12
 ---
-apiVersion: traefik.io/v1alpha1
-kind: IngressRoute
+apiVersion: networking.k8s.io/v1
+kind: Ingress
 metadata:
   name: argocd-server
   namespace: argocd
+  annotations:
+    external-dns.kubernetes.io/target: lfp.it.paulus.family
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure,web-mtls
 spec:
-  entryPoints: [websecure, web-mtls]
-  routes:
-    - kind: Rule
-      match: Host(`argocd.ing.k3s.brickyard.whitestar.systems`)
-      priority: 10
-      services:
-        - name: argocd-server
-          port: 80
-    - kind: Rule
-      match: Host(`argocd.ing.k3s.brickyard.whitestar.systems`) && Header(`Content-Type`,
-        `application/grpc`)
-      priority: 11
-      services:
-        - name: argocd-server
-          port: 80
-          scheme: h2c
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - argocd.it.paulus.family
+  rules:
+    - host: argocd.it.paulus.family
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: argocd-server
+                port:
+                  number: 80
 ---
 apiVersion: traefik.io/v1alpha1
 kind: Middleware

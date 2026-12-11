@@ -8,7 +8,7 @@ metadata:
   name: argocd-cm
   namespace: argocd
 data:
-  url: https://argocd.ing.k3s.brickyard.whitestar.systems
+  url: https://argocd.it.paulus.family
   resource.customizations: |
     extensions/Ingress:
       health.lua: |
@@ -16,27 +16,17 @@ data:
         hs.status = "Healthy"
         return hs
   oidc.config: |
-    name: Simple IDP
-    issuer: https://sign-on-config.paulus.family
-    clientID: argocd
-    clientSecret: $simple-idp-secrets:ARGOCD_OIDC_CLIENT_SECRET
+    name: Paulus ID
+    issuer: https://id.paulus.family
+    clientID: $ARGOCD_OIDC_CLIENT_ID
+    clientSecret: $ARGOCD_OIDC_CLIENT_SECRET
     requestedScopes:
       - openid
       - profile
       - email
       - groups
-    logoutURL: https://sign-on-config.paulus.family/logout
+    logoutURL: https://id.paulus.family/api/oidc/end-session
   admin.enabled: "false"
----
-apiVersion: onepassword.com/v1
-kind: OnePasswordItem
-metadata:
-  labels:
-    app.kubernetes.io/part-of: argocd
-  name: simple-idp-secrets
-  namespace: argocd
-spec:
-  itemPath: vaults/K3S/items/simple-idp
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -67,7 +57,6 @@ metadata:
 data:
   scopes: "[groups]"
   policy.csv: |
-    g, family, role:admin
-    g, argocd_administrators, role:admin
-    g, argocd_users, role:readonly
+    g, argocd_admins, role:admin
+    g, argocd, role:readonly
   policy.default: ""
