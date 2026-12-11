@@ -52,7 +52,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: enrollment
-          image: ghcr.io/tpaulus/certificate-enrollment:main@sha256:bf56b663f949f7de89a26561850db4bc2d5064b6466f7dde0a9cad79c094f73a
+          image: ghcr.io/tpaulus/certificate-enrollment:main@sha256:ff45cb525824f84cb67c3666401757b8568e06ed6abf0b6a02d156d087f595de
           imagePullPolicy: Always
           env:
             - name: HOST_NAME
