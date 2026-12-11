@@ -9,13 +9,6 @@ spec:
 apiVersion: onepassword.com/v1
 kind: OnePasswordItem
 metadata:
-  name: simple-idp-secrets
-spec:
-  itemPath: vaults/K3S/items/simple-idp
----
-apiVersion: onepassword.com/v1
-kind: OnePasswordItem
-metadata:
   name: samba-users
 spec:
   itemPath: vaults/K3S/items/Paperless-SMB
