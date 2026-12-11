@@ -19754,8 +19754,6 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  annotations:
-    traefik.ingress.kubernetes.io/service.serversscheme: h2c
   labels:
     app.kubernetes.io/component: server
     app.kubernetes.io/name: argocd-server
