@@ -97,6 +97,11 @@ spec:
                 secretKeyRef:
                   name: immich-api-key
                   key: api-key
+            - name: HOMEPAGE_VAR_VISTA_IMMICH_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: immich-api-key
+                  key: vista-api-key
           ports:
             - name: http
               containerPort: 3000
