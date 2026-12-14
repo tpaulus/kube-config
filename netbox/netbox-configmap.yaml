@@ -37,6 +37,6 @@ data:
   EXTRA_CONFIGURATION: "from .authentik import *"
   # python-social-auth config
   SOCIAL_AUTH_OIDC_OIDC_ENDPOINT: https://id.paulus.family
-  LOGOUT_REDIRECT_URL: https://sign-on-config.paulus.family/logout
+  LOGOUT_REDIRECT_URL: https://id.paulus.family/api/oidc/end-session
 
   SKIP_SUPERUSER: 'true'
