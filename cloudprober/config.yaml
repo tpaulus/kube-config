@@ -60,6 +60,70 @@ data:
     }
 
     probe {
+      name: "Immich"
+      type: HTTP
+      targets {
+        host_names: "photos.it.paulus.family"
+      }
+      http_probe {
+        protocol: HTTPS
+        relative_url: "/api/server/ping"
+      }
+      validator {
+          name: "status_code_2xx"
+          http_validator {
+              success_status_codes: "200-299"
+          }
+      }
+      validator {
+          name: "expected_content"
+          regex: "\"res\":\"pong\""
+      }
+      additional_label {
+        key: "location"
+        value: "internal"
+      }
+      additional_label {
+        key: "type"
+        value: "service"
+      }
+      interval_msec: 5000  # 5s
+      timeout_msec: 1000   # 1s
+    }
+
+    probe {
+      name: "Vista - Immich"
+      type: HTTP
+      targets {
+        host_names: "photos.vista.whitestar.systems"
+      }
+      http_probe {
+        protocol: HTTPS
+        relative_url: "/api/server/ping"
+      }
+      validator {
+          name: "status_code_2xx"
+          http_validator {
+              success_status_codes: "200-299"
+          }
+      }
+      validator {
+          name: "expected_content"
+          regex: "\"res\":\"pong\""
+      }
+      additional_label {
+        key: "location"
+        value: "internal"
+      }
+      additional_label {
+        key: "type"
+        value: "service"
+      }
+      interval_msec: 5000  # 5s
+      timeout_msec: 1000   # 1s
+    }
+
+    probe {
       name: "Grafana"
       type: HTTP
       targets {
