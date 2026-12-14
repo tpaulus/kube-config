@@ -9,35 +9,38 @@ spec:
     namespace: databasus
     server: https://kubernetes.default.svc
   project: default
-  source:
-    chart: databasus
-    repoURL: ghcr.io/databasus/charts
-    targetRevision: 3.80.0
-    helm:
-      values: |
-        image:
-          repository: ghcr.io/databasus/databasus
-        ingress:
-          enabled: true
-          className: traefik
-          hosts:
-            - host: databasus.ing.k3s.brickyard.whitestar.systems
-              paths:
-                - path: /
-                  pathType: Prefix
-        extraEnv:
-          - name: IS_DISABLE_ANONYMOUS_TELEMETRY
-            value: "true"
-          - name: SMTP_HOST
-            value: smtp-relay.smtp-relay.svc.cluster.local
-          - name: SMTP_PORT
-            value: "25"
-          - name: SMTP_SECURITY
-            value: none
-          - name: SMTP_FROM
-            value: databasus@whitestar.systems
-          - name: DATABASUS_URL
-            value: https://databasus.ing.k3s.brickyard.whitestar.systems
+  sources:
+    - chart: databasus
+      repoURL: ghcr.io/databasus/charts
+      targetRevision: 3.80.0
+      helm:
+        values: |
+          image:
+            repository: ghcr.io/databasus/databasus
+          ingress:
+            enabled: true
+            className: traefik
+            hosts:
+              - host: databasus.ing.k3s.brickyard.whitestar.systems
+                paths:
+                  - path: /
+                    pathType: Prefix
+          extraEnv:
+            - name: IS_DISABLE_ANONYMOUS_TELEMETRY
+              value: "true"
+            - name: SMTP_HOST
+              value: smtp-relay.smtp-relay.svc.cluster.local
+            - name: SMTP_PORT
+              value: "25"
+            - name: SMTP_SECURITY
+              value: none
+            - name: SMTP_FROM
+              value: databasus@whitestar.systems
+            - name: DATABASUS_URL
+              value: https://databasus.ing.k3s.brickyard.whitestar.systems
+    - path: databasus-agent
+      repoURL: git@github.com:tpaulus/kube-config.git
+      targetRevision: HEAD
   syncPolicy:
     automated:
       prune: true

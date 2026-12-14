@@ -3,6 +3,21 @@
 Use `argocd login argocd.it.paulus.family --grpc-web` for CLI access through
 the Kubernetes Ingress.
 
+## Consolidated applications
+
+Traefik, Loki, Longhorn, MetalLB, cert-manager, Kured, and Databasus combine
+their Helm charts with their related configuration and components.
+
+Before syncing the consolidation, verify that the `traefik-customizations`,
+`loki-nas`, `loki-rules`, `promtail`, `longhorn-deps`, `metallb-config`,
+`cert-manager-deps`, `cert-manager-webhook-bunny`, `kured-alert-silencer`,
+and `databasus-agent` Applications have no resource-deletion finalizers.
+The parent application prunes these Applications; a resource-deletion
+finalizer would also delete their workloads instead of leaving them for the
+consolidated Applications to adopt. After syncing, check that the consolidated
+Applications are synced and healthy and that their resources are no longer
+reported as shared.
+
 ## GitHub webhooks
 
 The GitHub webhook endpoint is exposed at

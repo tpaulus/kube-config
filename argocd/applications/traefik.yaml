@@ -9,54 +9,59 @@ spec:
     namespace: traefik
     server: https://kubernetes.default.svc
   project: default
-  source:
-    chart: traefik
-    helm:
-      parameters:
-        - name: deployment.replicas
-          value: "2"
-      values: |
-        ports:
-          web:
-            http:
-              redirections:
-                entryPoint:
-                  to: websecure
-                  scheme: https
-                  permanent: true
-          websecure:
-            asDefault: true
-          web-mtls:
-            asDefault: true
-            port: 9443
-            exposedPort: 9443
-            expose:
-              default: true
-            protocol: TCP
-            http:
-              tls:
+  sources:
+    - chart: traefik
+      helm:
+        parameters:
+          - name: deployment.replicas
+            value: "2"
+        values: |
+          ports:
+            web:
+              http:
+                redirections:
+                  entryPoint:
+                    to: websecure
+                    scheme: https
+                    permanent: true
+            websecure:
+              asDefault: true
+            web-mtls:
+              asDefault: true
+              port: 9443
+              exposedPort: 9443
+              expose:
+                default: true
+              protocol: TCP
+              http:
+                tls:
+                  enabled: true
+                  options: traefik-require-client-cert@kubernetescrd
+          accessLog:
+            enabled: false
+            format: json
+            fields:
+              headers:
+                defaultMode: drop
+                names:
+                  User-Agent: keep
+                  X-Forwarded-For: keep
+                  X-Forwarded-Proto: keep
+          providers:
+            kubernetesIngress:
+              allowExternalNameServices: true
+              publishedService:
                 enabled: true
-                options: traefik-require-client-cert@kubernetescrd
-        accessLog:
-          enabled: false
-          format: json
-          fields:
-            headers:
-              defaultMode: drop
-              names:
-                User-Agent: keep
-                X-Forwarded-For: keep
-                X-Forwarded-Proto: keep
-        providers:
-          kubernetesIngress:
-            allowExternalNameServices: true
-            publishedService:
-              enabled: true
-        service:
-          spec:
-            externalTrafficPolicy: Local
-    repoURL: https://traefik.github.io/charts
-    targetRevision: 43.1.0
+          service:
+            spec:
+              externalTrafficPolicy: Local
+      repoURL: https://traefik.github.io/charts
+      targetRevision: 43.1.0
+    - path: traefik
+      repoURL: git@github.com:tpaulus/kube-config.git
+      targetRevision: HEAD
+      directory:
+        recurse: true
   syncPolicy:
     automated:
       prune: true

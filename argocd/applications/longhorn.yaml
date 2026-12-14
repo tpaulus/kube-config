@@ -32,6 +32,9 @@ spec:
             serviceAnnotations:
               prometheus.io/scrape: 'true'
               prometheus.io/port:   '9500'
+    - path: longhorn-deps
+      repoURL: git@github.com:tpaulus/kube-config.git
+      targetRevision: HEAD
   destination:
     server: https://kubernetes.default.svc
     namespace: longhorn-system
