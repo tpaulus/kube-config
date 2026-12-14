@@ -46,6 +46,6 @@ ep.new('whitestar-systems', namespace,
     ep.endpoint('k3s.brickyard.' + zone, 'A', ['10.0.40.2', '10.0.40.3', '10.0.40.4']),
 
     // Vista
-    ep.endpoint('photos.vista.brickyard.' + zone, 'CNAME', ['vista.brickyard.' + zone]),
+    ep.endpoint('photos.vista.' + zone, 'CNAME', ['vista.' + zone]),
   ]
 )
