@@ -1,5 +1,36 @@
 Source: https://github.com/techiescamp/kubernetes-prometheus/tree/master
 
+## NetBox OOB probes
+
+`blackbox-exporter.yaml` deploys an internal-only ICMP exporter in `monitoring`.
+Prometheus's `netbox-oob` job uses the existing NetBox Prometheus SD plugin and
+`netbox-token` Secret, refreshing active devices every minute. Set each device's
+**Out-of-band IP** (`oob_ip`) in NetBox; the plugin must publish
+`__meta_netbox_oob_ip`. Devices without that field are skipped, and neither
+primary IPs nor static fallback targets are used. IPv4 and IPv6 are supported.
+The token needs permission to view the devices and their IP addresses.
+
+Probes run every 10 seconds from the cluster, which must have an ICMP route to
+the OOB network. The non-root exporter has only `NET_RAW` added for ICMP.
+Keep its unauthenticated port 9115 internal; it has no ingress or LoadBalancer.
+This is separate from the HA exporter used for MetalLB external probes below.
+
+The existing `IMPI Node Not Reachable` alert (name retained for continuity) now
+uses `probe_success`, with the same 75% threshold and three-minute hold, and
+also detects probe scrape failures. Labels identify the NetBox device name and
+OOB address (`instance`). `OOB Blackbox Exporter Down` covers exporter outages
+even when no devices are discovered. The static Cloudprober IPMI check is removed;
+dashboards using its `success`/`total` series must use
+`probe_success{job="netbox-oob"}` instead.
+
+NetBox edits update targets without a Prometheus restart; clearing an OOB IP or
+making a device inactive removes its probe and alert. Failed discovery refreshes
+retain the last successful target list; inspect Prometheus discovery errors and
+`prometheus_http_sd_failures_total` if NetBox changes are not appearing.
+For the initial GitOps rollout, sync `monitoring` before `cloudprober`, then
+reload Prometheus (`POST /-/reload`) and restart Cloudprober to load the new
+ConfigMaps. Restart Blackbox Exporter after changing its module ConfigMap.
+
 ## MetalLB external probes
 
 Install [the HA Blackbox Exporter add-on](https://github.com/tpaulus/ha-blackbox-exporter)

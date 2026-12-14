@@ -235,6 +235,39 @@ data:
         - source_labels: [__meta_kubernetes_service_name]
           action: replace
           target_label: kubernetes_name
+      - job_name: 'blackbox-exporter'
+        scrape_interval: 15s
+        static_configs:
+          - targets: ['blackbox-exporter.monitoring.svc.cluster.local:9115']
+      - job_name: 'netbox-oob'
+        scrape_interval: 10s
+        scrape_timeout: 8s
+        metrics_path: /probe
+        params:
+          module: [icmp]
+        http_sd_configs:
+          - url: https://netbox.ing.k3s.brickyard.whitestar.systems/api/plugins/prometheus-sd/devices/?status=active
+            refresh_interval: 1m
+            authorization:
+              type: 'Token'
+              credentials_file: /run/secrets/netbox-token/netbox-token
+        relabel_configs:
+        - source_labels: [__meta_netbox_oob_ip]
+          action: keep
+          regex: .+
+        - source_labels: [__meta_netbox_oob_ip]
+          target_label: __param_target
+        - source_labels: [__param_target]
+          target_label: instance
+        - source_labels: [__meta_netbox_name]
+          target_label: netbox_device_name
+        # NetBox's exporter config context may override the scrape path and scheme.
+        - target_label: __metrics_path__
+          replacement: /probe
+        - target_label: __scheme__
+          replacement: http
+        - target_label: __address__
+          replacement: blackbox-exporter.monitoring.svc.cluster.local:9115
       - job_name: 'netbox-devices'
         relabel_configs:
         - source_labels: [__meta_netbox_primary_ip4, __address__]

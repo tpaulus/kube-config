@@ -26,19 +26,24 @@ groups:
   - name: IPMI
     rules:
       - alert: IMPI Node Not Reachable
-        expr: sum(rate(success{kubernetes_app_name="cloudprober", location="internal",
-          type="node", probe="IPMI Ping"}[1m15s]) / rate(total{kubernetes_app_name="cloudprober",
-          location="internal", type="node", probe="IPMI Ping"}[1m15s])) by (dst) <
-          0.75
+        expr: avg_over_time(probe_success{job="netbox-oob"}[1m15s]) < 0.75
+          or up{job="netbox-oob"} == 0
         for: 3m
         labels:
           severity: high
           notify: todoist email-tom
         annotations:
-          title: IPMI for Node {{ $labels.dst }} is down
-          description: Pings toward {{ $labels.dst }} are not successful. Node appears
-            down.
-          dashboard: https://grafana.it.paulus.family/d/bztcrl14k/status-overview
+          title: IPMI for Node {{ $labels.netbox_device_name }} is down
+          description: 'OOB ICMP checks for {{ $labels.netbox_device_name }} ({{ $labels.instance }}) are failing or cannot be scraped.'
+      - alert: OOB Blackbox Exporter Down
+        expr: up{job="blackbox-exporter"} == 0 or absent(up{job="blackbox-exporter"})
+        for: 3m
+        labels:
+          severity: high
+          notify: todoist email-tom
+        annotations:
+          summary: OOB Blackbox Exporter is unavailable
+          description: 'The monitoring Blackbox Exporter cannot be scraped; OOB reachability is unknown.'
   - name: HAM
     rules:
       - alert: HAM Node Down
