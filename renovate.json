@@ -58,8 +58,7 @@
         "ghcr.io/tpaulus/certificate-enrollment",
         "ghcr.io/tpaulus/external-dns-bunny-webhook",
         "ghcr.io/tpaulus/netbox-to-external-dns-controller",
-        "ghcr.io/tpaulus/opnsense-exporter",
-        "ghcr.io/tpaulus/simple-idp"
+        "ghcr.io/tpaulus/opnsense-exporter"
       ],
       "pinDigests": true,
       "matchUpdateTypes": [

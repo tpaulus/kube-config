@@ -68,11 +68,6 @@ spec:
             # Loki is bundled with Grafana; disable only background plugin replacement on the read-only image filesystem.
             - name: GF_PLUGINS_PREINSTALL_DISABLED
               value: 'true'
-            - name: GRAFANA_OIDC_CLIENT_SECRET
-              valueFrom:
-                secretKeyRef:
-                  name: simple-idp-secrets
-                  key: GRAFANA_OIDC_CLIENT_SECRET
           volumeMounts:
             - name: grafana-config
               mountPath: /local/grafana.ini
