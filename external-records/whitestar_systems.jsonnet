@@ -32,8 +32,6 @@ ep.new('whitestar-systems', namespace,
   [
     // Keybase domain verification
     ep.endpoint(zone, 'TXT', ['keybase-site-verification=ZMKzMIfHqDIUV4SrGSCCRP09C0TSada5zNxdosjudGA']),
-    // GitHub organisation domain verification
-    ep.endpoint('_github-challenge-ws-systems-org.' + zone, 'TXT', ['5a889d68b4']),
     // DMARC
     ep.endpoint('_dmarc.' + zone, 'TXT', ['v=DMARC1; p=quarantine; rua=mailto:dmarc_agg@vali.email']),
 
