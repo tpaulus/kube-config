@@ -24,6 +24,7 @@ ep.new('carrfam-net', namespace,
   )
   +
   [
-    ep.endpoint('photos.carrfam.net', 'CNAME', ['vista.carrfam.net'])
+    ep.endpoint('photos.' + zone, 'CNAME', ['vista.carrfam.net']),
+    ep.endpoint(zone, 'TXT', ['hibp-verify=dweb_d6f5nhsknbfb4gqkcusohyh5'])
   ]
 )
