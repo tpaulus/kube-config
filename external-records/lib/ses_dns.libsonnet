@@ -3,7 +3,7 @@
 local ep = import 'dns_endpoint.libsonnet';
 
 {
-  endpoints(zone, dkimIds, txtVerification):: (
+  endpoints(zone, dkimIds, txtVerification=[], mailFromSubdomain=null):: (
     // SES DKIM CNAME records
     [
       ep.endpoint('%s._domainkey.%s' % [id, zone], 'CNAME', ['%s.dkim.amazonses.com' % id])
@@ -11,6 +11,13 @@ local ep = import 'dns_endpoint.libsonnet';
     ]
     +
     // SES domain verification TXT records (multiple values → multiple targets)
-    [ep.endpoint('_amazonses.' + zone, 'TXT', txtVerification)]
+    (if std.length(txtVerification) > 0 then
+      [ep.endpoint('_amazonses.' + zone, 'TXT', txtVerification)]
+    else [])
+    +
+    (if mailFromSubdomain != null then [
+      ep.endpoint(mailFromSubdomain + '.' + zone, 'MX', ['10 feedback-smtp.us-west-2.amazonses.com']),
+      ep.endpoint(mailFromSubdomain + '.' + zone, 'TXT', ['v=spf1 include:amazonses.com ~all']),
+    ] else [])
   ),
 }
