@@ -33,7 +33,7 @@ kind: Service
 metadata:
   name: smtp-relay
   annotations:
-    external-dns.kubernetes.io/hostname: smtp-relay.it.paulus.family
+    internal.paulus.family/hostname: smtp-relay.it.paulus.family
 spec:
   selector:
     app: relay
