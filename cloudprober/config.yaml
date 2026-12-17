@@ -95,7 +95,7 @@ data:
       name: "Vista - Immich"
       type: HTTP
       targets {
-        host_names: "photos.vista.whitestar.systems"
+        host_names: "photos.carrfam.net"
       }
       http_probe {
         protocol: HTTPS
@@ -289,7 +289,7 @@ data:
       name: "Svalbard NAS"
       type: HTTP
       targets {
-        host_names: "svalbard.vista.whitestar.systems"
+        host_names: "svalbard.carrfam.net"
       }
       http_probe {
         protocol: HTTPS
