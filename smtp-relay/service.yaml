@@ -13,12 +13,14 @@ spec:
   - from:
     - ipBlock:
         cidr: 10.0.10.16/32  # Broadmoor
-    - ipBlock: 
+    - ipBlock:
         cidr: 10.0.10.185/32  # Scanner
-    - ipBlock: 
+    - ipBlock:
         cidr: 10.0.10.10/32  # Protect NVR
-    - ipBlock: 
+    - ipBlock:
         cidr: 10.0.30.10/32  # Protect NVR
+    - ipBlock:
+        cidr: 10.128.0.6/31  # Svalbard NAS
     - namespaceSelector: {}
     ports:
     - protocol: TCP
