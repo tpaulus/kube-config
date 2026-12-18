@@ -68,6 +68,13 @@ spec:
             persistence:
               library:
                 existingClaim: immich-library
+          server:
+            persistence:
+              cache:
+                enabled: true
+                size: 10Gi
+                type: emptyDir
+                accessMode: ReadWriteMany
           valkey:
             enabled: true
   syncPolicy:
