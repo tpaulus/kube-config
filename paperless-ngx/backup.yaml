@@ -172,6 +172,7 @@ spec:
     spec:
       template:
         spec:
+          priorityClassName: async
           serviceAccountName: paperless-backup
           restartPolicy: OnFailure
           volumes:

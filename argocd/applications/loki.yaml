@@ -12,6 +12,8 @@ spec:
       targetRevision: 7.7.0
       helm:
         values: |
+          global:
+            priorityClassName: monitoring
           deploymentMode: SingleBinary
           loki:
             auth_enabled: false
@@ -172,6 +174,7 @@ spec:
             requests:
               cpu: 50m
               memory: 64Mi
+          priorityClassName: monitoring
           tolerations:
             - effect: NoSchedule
               operator: Exists

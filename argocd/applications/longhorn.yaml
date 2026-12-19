@@ -23,15 +23,22 @@ spec:
             # Rebuild an at-risk last replica before allowing Kured's drain to finish.
             nodeDrainPolicy: block-for-eviction-if-contains-last-replica
             offline-replica-rebuilding: true
-            priorityClass: longhorn-critical
+            priorityClass: platform
             v2DataEngineGuaranteedInstanceManagerCPU: 7
           ingress:
             enabled: true
             host: longhorn.ing.k3s.brickyard.whitestar.systems
           longhornManager:
+            priorityClass: platform
             serviceAnnotations:
               prometheus.io/scrape: 'true'
               prometheus.io/port:   '9500'
+          longhornGlobalManager:
+            priorityClass: platform
+          longhornDriver:
+            priorityClass: platform
+          longhornUI:
+            priorityClass: platform
     - path: longhorn-deps
       repoURL: git@github.com:tpaulus/kube-config.git
       targetRevision: HEAD

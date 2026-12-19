@@ -15,6 +15,7 @@ spec:
       labels:
         app: gotenberg
     spec:
+      priorityClassName: sync
       automountServiceAccountToken: false
       containers:
       - name: gotenberg
@@ -74,6 +75,7 @@ spec:
       labels:
         app: tika
     spec:
+      priorityClassName: sync
       automountServiceAccountToken: false
       containers:
       - name: tika

@@ -60,6 +60,7 @@ spec:
       labels:
         app.kubernetes.io/name: zap2xml
     spec:
+      priorityClassName: sync-low
       automountServiceAccountToken: false
       containers:
         - name: zap2xml

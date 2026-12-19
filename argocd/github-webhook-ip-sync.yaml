@@ -48,6 +48,7 @@ metadata:
 spec:
   template:
     spec:
+      priorityClassName: platform
       serviceAccountName: github-webhook-ip-sync
       automountServiceAccountToken: true
       restartPolicy: OnFailure
@@ -91,6 +92,7 @@ spec:
     spec:
       template:
         spec:
+          priorityClassName: platform
           serviceAccountName: github-webhook-ip-sync
           restartPolicy: OnFailure
           dnsConfig:

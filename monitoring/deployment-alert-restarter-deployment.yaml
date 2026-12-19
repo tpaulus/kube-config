@@ -23,6 +23,7 @@ spec:
       labels:
         app: deployment-alert-restarter
     spec:
+      priorityClassName: monitoring
       serviceAccountName: deployment-alert-restarter
       automountServiceAccountToken: true
       containers:

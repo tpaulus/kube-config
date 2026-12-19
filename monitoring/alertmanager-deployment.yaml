@@ -19,6 +19,7 @@ spec:
       labels:
         app: alertmanager-server
     spec:
+      priorityClassName: monitoring
       automountServiceAccountToken: false
       initContainers:
         - name: volume-permissions

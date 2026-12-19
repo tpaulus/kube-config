@@ -13,6 +13,7 @@ spec:
       labels:
         app: relay
     spec:
+      priorityClassName: ops
       automountServiceAccountToken: false
       containers:
         - name: relay

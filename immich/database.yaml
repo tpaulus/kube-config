@@ -46,6 +46,7 @@ spec:
       labels:
         app: immich-postgres
     spec:
+      priorityClassName: sync
       automountServiceAccountToken: false
       containers:
         - name: postgres

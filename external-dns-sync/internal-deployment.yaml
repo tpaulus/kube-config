@@ -17,6 +17,7 @@ spec:
         prometheus.io/scrape: "true"
         prometheus.io/port: "7979"
     spec:
+      priorityClassName: platform
       serviceAccountName: dns-sync
       containers:
         - name: external-dns

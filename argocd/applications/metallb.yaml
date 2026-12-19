@@ -15,7 +15,13 @@ spec:
           - name: prometheus.namespace
             value: monitoring
         values: |
+          controller:
+            priorityClassName: platform
+          speaker:
+            priorityClassName: platform
           frr-k8s:
+            frrk8s:
+              priorityClassName: platform
             prometheus:
               serviceMonitor:
                 enabled: false

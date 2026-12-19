@@ -12,18 +12,6 @@ spec:
       storage: 30Gi
 
 ---
-# Below every other workload (default 0): when a node is lost, the scheduler
-# preempts llama-cpp to make room, and it never preempts anything itself.
-apiVersion: scheduling.k8s.io/v1
-kind: PriorityClass
-metadata:
-  name: llama-cpp-best-effort
-value: -1000
-preemptionPolicy: Never
-globalDefault: false
-description: Lowest priority; first to be preempted when capacity is short.
-
----
 # One llama-server per model: chat on 8080, embeddings on 8081.
 # Models are fetched from Hugging Face on first start into the PVC (LLAMA_CACHE).
 apiVersion: apps/v1
@@ -50,7 +38,7 @@ spec:
         prometheus.io/path: /metrics
     spec:
       automountServiceAccountToken: false
-      priorityClassName: llama-cpp-best-effort
+      priorityClassName: opportunistic
       securityContext:
         fsGroup: 1000
         runAsNonRoot: true

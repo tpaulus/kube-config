@@ -21,6 +21,7 @@ spec:
           labels:
             app.kubernetes.io/name: ansible-runner
         spec:
+          priorityClassName: async
           serviceAccountName: ansible-runner
           restartPolicy: Never
           terminationGracePeriodSeconds: 60

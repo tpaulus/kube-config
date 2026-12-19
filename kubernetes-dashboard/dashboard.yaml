@@ -232,6 +232,7 @@ spec:
       labels:
         k8s-app: kubernetes-dashboard
     spec:
+      priorityClassName: ops
       securityContext:
         seccompProfile:
           type: RuntimeDefault
@@ -307,6 +308,7 @@ spec:
       labels:
         k8s-app: dashboard-metrics-scraper
     spec:
+      priorityClassName: monitoring
       securityContext:
         seccompProfile:
           type: RuntimeDefault

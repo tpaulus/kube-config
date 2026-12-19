@@ -17,6 +17,7 @@ spec:
       labels:
         k8s-app: netbox
     spec:
+      priorityClassName: ops
       automountServiceAccountToken: false
       containers:
         # NetBox container using the netbox-docker image: https://github.com/netbox-community/netbox-docker

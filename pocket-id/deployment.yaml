@@ -29,6 +29,7 @@ spec:
       labels:
         app: pocket-id
     spec:
+      priorityClassName: ops
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true

@@ -64,6 +64,7 @@ spec:
         prometheus.io/port: '8080'
         prometheus.io/path: /metrics
     spec:
+      priorityClassName: ops
       serviceAccountName: netbox-dns-sync
       containers:
         - name: netbox-dns-sync

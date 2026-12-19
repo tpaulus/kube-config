@@ -19806,6 +19806,7 @@ spec:
       labels:
         app.kubernetes.io/name: argocd-applicationset-controller
     spec:
+      priorityClassName: platform
       containers:
         - args: [/usr/local/bin/argocd-applicationset-controller]
           env:
@@ -20008,6 +20009,7 @@ spec:
       labels:
         app.kubernetes.io/name: argocd-notifications-controller
     spec:
+      priorityClassName: platform
       containers:
         - args: [/usr/local/bin/argocd-notifications]
           env:
@@ -20084,6 +20086,7 @@ spec:
       labels:
         app.kubernetes.io/name: argocd-redis
     spec:
+      priorityClassName: platform
       affinity:
         podAntiAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
@@ -20135,6 +20138,7 @@ spec:
       labels:
         app.kubernetes.io/name: argocd-repo-server
     spec:
+      priorityClassName: platform
       affinity:
         podAntiAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
@@ -20418,6 +20422,7 @@ spec:
       labels:
         app.kubernetes.io/name: argocd-server
     spec:
+      priorityClassName: platform
       affinity:
         podAntiAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
@@ -20703,6 +20708,7 @@ spec:
       labels:
         app.kubernetes.io/name: argocd-application-controller
     spec:
+      priorityClassName: platform
       affinity:
         podAntiAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:

@@ -37,6 +37,7 @@
       "matchManagers": [
         "kubernetes",
         "argocd",
+        "kustomize",
         "dockerfile",
         "custom.regex"
       ],

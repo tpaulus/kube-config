@@ -15,6 +15,7 @@ spec:
       labels:
         app: redis
     spec:
+      priorityClassName: sync
       automountServiceAccountToken: false
       containers:
       - name: redis

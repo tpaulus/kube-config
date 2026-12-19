@@ -20,6 +20,7 @@ spec:
         prometheus.io/port: '9199'
         prometheus.io/path: /ups_metrics
     spec:
+      priorityClassName: monitoring
       automountServiceAccountToken: false
       containers:
         - name: nut-exporter-compute-ups
@@ -75,6 +76,7 @@ spec:
         prometheus.io/port: '9199'
         prometheus.io/path: /ups_metrics
     spec:
+      priorityClassName: monitoring
       automountServiceAccountToken: false
       containers:
         - name: nut-exporter-network-ups

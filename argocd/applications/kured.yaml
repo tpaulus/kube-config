@@ -12,6 +12,7 @@ spec:
       targetRevision: 6.1.0
       helm:
         values: |
+          priorityClassName: platform
           configuration:
             notifyUrl: smtp://smtp-relay.smtp-relay.svc.cluster.local:25/?fromAddress=kured@whitestar.systems&toAddresses=ops@whitestar.systems
             annotateNodes: true

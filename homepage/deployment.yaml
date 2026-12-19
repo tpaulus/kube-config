@@ -18,6 +18,7 @@ spec:
     metadata:
       labels: *labels
     spec:
+      priorityClassName: sync
       serviceAccountName: homepage
       initContainers:
         - name: homepage-config-init

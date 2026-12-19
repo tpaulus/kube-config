@@ -22,6 +22,7 @@ spec:
         app.kubernetes.io/component: alert-silencer
         app.kubernetes.io/part-of: kured
     spec:
+      priorityClassName: platform
       serviceAccountName: kured-alert-silencer
       restartPolicy: Always
       containers:

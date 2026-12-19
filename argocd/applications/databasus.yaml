@@ -15,6 +15,7 @@ spec:
       targetRevision: 3.81.0
       helm:
         values: |
+          priorityClassName: ops
           image:
             repository: ghcr.io/databasus/databasus
           ingress:

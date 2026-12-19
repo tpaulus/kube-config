@@ -15,6 +15,7 @@ spec:
       labels:
         app.kubernetes.io/name: ansible-webhook
     spec:
+      priorityClassName: ops
       serviceAccountName: ansible-webhook
       securityContext:
         runAsNonRoot: true

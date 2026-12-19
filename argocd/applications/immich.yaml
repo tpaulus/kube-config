@@ -41,6 +41,7 @@ spec:
             controllers:
               main:
                 pod:
+                  priorityClassName: sync
                   annotations:
                     prometheus.io/scrape: "true"
                     prometheus.io/port: "8081"
@@ -76,6 +77,15 @@ spec:
                 existingClaim: immich-library
           valkey:
             enabled: true
+            controllers:
+              main:
+                pod:
+                  priorityClassName: sync
+          machine-learning:
+            controllers:
+              main:
+                pod:
+                  priorityClassName: sync
   syncPolicy:
     automated:
       prune: true

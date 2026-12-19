@@ -19,6 +19,7 @@ spec:
         prometheus.io/scrape: 'true'
         prometheus.io/port: '9313'
     spec:
+      priorityClassName: monitoring
       automountServiceAccountToken: false
       containers:
         - name: cloudprober

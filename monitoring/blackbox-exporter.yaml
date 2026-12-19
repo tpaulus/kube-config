@@ -29,6 +29,7 @@ spec:
       labels:
         app: blackbox-exporter
     spec:
+      priorityClassName: monitoring
       automountServiceAccountToken: false
       containers:
         - name: blackbox-exporter

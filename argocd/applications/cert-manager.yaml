@@ -19,20 +19,16 @@ spec:
             value: 'true'
           - name: clusterResourceNamespace
             value: 'cert-manager'
+          - name: global.priorityClassName
+            value: platform
       repoURL: https://charts.jetstack.io
       targetRevision: v1.21.3
     - path: cert-manager
       repoURL: git@github.com:tpaulus/kube-config.git
       targetRevision: HEAD
-    - chart: cert-manager-webhook-bunny
-      repoURL: ghcr.io/aardbol/charts
-      targetRevision: 1.4.3
-      helm:
-        releaseName: cert-manager-webhook-bunny
-        values: |
-          secretAccess:
-            names:
-              - bunny-acme-api-token
+    - path: cert-manager-webhook-bunny
+      repoURL: git@github.com:tpaulus/kube-config.git
+      targetRevision: HEAD
   syncPolicy:
     automated:
       prune: true

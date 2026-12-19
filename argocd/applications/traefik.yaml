@@ -16,6 +16,7 @@ spec:
           - name: deployment.replicas
             value: "2"
         values: |
+          priorityClassName: platform
           ports:
             web:
               http:

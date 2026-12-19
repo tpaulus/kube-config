@@ -16,6 +16,7 @@ spec:
         app.kubernetes.io/instance: reloader
         app.kubernetes.io/name: reloader
     spec:
+      priorityClassName: platform
       containers:
         - args:
             - '--log-level=info'

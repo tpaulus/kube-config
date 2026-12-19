@@ -45,6 +45,7 @@ spec:
       labels:
         app: certificate-enrollment
     spec:
+      priorityClassName: sync-low
       serviceAccountName: certificate-enrollment
       securityContext:
         runAsNonRoot: true

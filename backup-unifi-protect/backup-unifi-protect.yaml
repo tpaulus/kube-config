@@ -36,6 +36,7 @@ spec:
       labels:
         app: backup-unifi-protect
     spec:
+      priorityClassName: async
       automountServiceAccountToken: false
       containers:
         - name: unifi-protect-backup

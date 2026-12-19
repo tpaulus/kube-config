@@ -22,6 +22,7 @@ spec:
       labels:
         app: vlmcsd
     spec:
+      priorityClassName: sync-low
       automountServiceAccountToken: false
       containers:
         - name: vlmcsd

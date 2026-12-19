@@ -19,6 +19,7 @@ spec:
       labels:
         app: prometheus-server
     spec:
+      priorityClassName: monitoring
       initContainers:
         - name: volume-permissions
           image: busybox:1.38

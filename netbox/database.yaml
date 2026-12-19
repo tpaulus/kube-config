@@ -35,6 +35,7 @@ spec:
         prometheus.io/scrape: 'true'
         prometheus.io/port: '9187'
     spec:
+      priorityClassName: ops
       initContainers:
         - name: generate-datasource-uri
           image: busybox:1.38

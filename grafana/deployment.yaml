@@ -27,6 +27,7 @@ spec:
       labels:
         app: grafana
     spec:
+      priorityClassName: monitoring
       automountServiceAccountToken: false
       initContainers:
         - name: volume-permissions
