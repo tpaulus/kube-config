@@ -14,8 +14,6 @@ spec:
       targetRevision: HEAD
     - repoURL: ghcr.io/immich-app/immich-charts
       chart: immich
-      # Pinned: chart >=0.13.0 has a values schema with a remote $ref Helm rejects
-      # https://github.com/immich-app/immich-charts/issues/428
       targetRevision: 0.14.0
       helm:
         releaseName: immich
@@ -85,7 +83,7 @@ spec:
             controllers:
               main:
                 pod:
-                  priorityClassName: sync
+                  priorityClassName: async
   syncPolicy:
     automated:
       prune: true
