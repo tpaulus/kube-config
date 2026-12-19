@@ -9,6 +9,7 @@ metadata:
   namespace: argocd
 data:
   url: https://argocd.it.paulus.family
+  kustomize.buildOptions: --enable-helm
   resource.customizations: |
     extensions/Ingress:
       health.lua: |
