@@ -1,6 +1,7 @@
 package main
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
 	"crypto/rand"
@@ -421,13 +422,34 @@ func TestEnrollmentDownloadsSameIdentity(t *testing.T) {
 	// Downloads remain available when a replacement server handles the submitted form.
 	downloads := testServer(t, nil)
 	p12 := request(downloads, http.MethodPost, "/client.p12", strings.NewReader(downloadForm.Encode()))
+	archive := request(downloads, http.MethodPost, "/client.zip", strings.NewReader(downloadForm.Encode()))
 	profile := request(downloads, http.MethodPost, "/client.mobileconfig", strings.NewReader(downloadForm.Encode()))
-	if p12.Code != 200 || profile.Code != 200 || p12.Header().Get("Cache-Control") != "no-store" {
-		t.Fatalf("download status: %d / %d", p12.Code, profile.Code)
+	if p12.Code != 200 || archive.Code != 200 || profile.Code != 200 || p12.Header().Get("Cache-Control") != "no-store" ||
+		archive.Header().Get("Cache-Control") != "no-store" || archive.Header().Get("Content-Type") != "application/zip" ||
+		archive.Header().Get("Content-Disposition") != `attachment; filename="client.zip"` {
+		t.Fatalf("download status: %d / %d / %d", p12.Code, archive.Code, profile.Code)
 	}
 	key, cert, err := pkcs12.Decode(p12.Body.Bytes(), password)
 	if err != nil || key == nil || cert.Subject.CommonName != "iphone" {
 		t.Fatalf("PKCS#12: cert %v error %v", cert, err)
+	}
+	zr, err := zip.NewReader(bytes.NewReader(archive.Body.Bytes()), int64(archive.Body.Len()))
+	if err != nil || len(zr.File) != 1 || zr.File[0].Name != "client.p12" {
+		t.Fatalf("invalid certificate archive: %v", err)
+	}
+	file, err := zr.File[0].Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	archived, err := io.ReadAll(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(archived, p12.Body.Bytes()) {
+		t.Fatal("archive does not contain the downloadable identity")
 	}
 	decoder := xml.NewDecoder(bytes.NewReader(profile.Body.Bytes()))
 	var data string

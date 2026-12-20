@@ -1,6 +1,8 @@
 package main
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/rsa"
@@ -213,9 +215,11 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodPost && r.URL.Path == "/issue":
 		s.issue(w, r)
 	case r.Method == http.MethodPost && r.URL.Path == "/client.p12":
-		s.download(w, r, false)
+		s.download(w, r, "p12")
+	case r.Method == http.MethodPost && r.URL.Path == "/client.zip":
+		s.download(w, r, "zip")
 	case r.Method == http.MethodPost && r.URL.Path == "/client.mobileconfig":
-		s.download(w, r, true)
+		s.download(w, r, "mobileconfig")
 	default:
 		http.NotFound(w, r)
 	}
@@ -301,7 +305,7 @@ func (s *server) issue(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s *server) download(w http.ResponseWriter, r *http.Request, profile bool) {
+func (s *server) download(w http.ResponseWriter, r *http.Request, format string) {
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "Invalid request", http.StatusBadRequest)
@@ -315,10 +319,30 @@ func (s *server) download(w http.ResponseWriter, r *http.Request, profile bool) 
 		return
 	}
 	current := enrollment{name: name, password: password, data: base64.StdEncoding.EncodeToString(data)}
-	if !profile {
+	if format == "p12" {
 		w.Header().Set("Content-Type", "application/x-pkcs12")
 		w.Header().Set("Content-Disposition", `attachment; filename="client.p12"`)
 		_, _ = w.Write(data)
+		return
+	}
+	if format == "zip" {
+		var buf bytes.Buffer
+		archive := zip.NewWriter(&buf)
+		file, err := archive.Create("client.p12")
+		if err == nil {
+			_, err = file.Write(data)
+		}
+		if err == nil {
+			err = archive.Close()
+		}
+		if err != nil {
+			log.Printf("package certificate archive: %v", err)
+			http.Error(w, "Unable to package certificate", http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "application/zip")
+		w.Header().Set("Content-Disposition", `attachment; filename="client.zip"`)
+		_, _ = w.Write(buf.Bytes())
 		return
 	}
 	profileID, err := randomUUID()

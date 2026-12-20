@@ -17,6 +17,12 @@
     <input type="hidden" name="data" value="{{.Data}}">
     <button type="submit">Download certificate (.p12)</button>
   </form>
+  <form method="post" action="/client.zip">
+    <input type="hidden" name="name" value="{{.Name}}">
+    <input type="hidden" name="password" value="{{.Password}}">
+    <input type="hidden" name="data" value="{{.Data}}">
+    <button type="submit">Download certificate for Immich on iOS (.zip)</button>
+  </form>
   <form method="post" action="/client.mobileconfig">
     <input type="hidden" name="name" value="{{.Name}}">
     <input type="hidden" name="password" value="{{.Password}}">
@@ -24,6 +30,7 @@
     <button type="submit">Download iPhone or iPad profile</button>
   </form>
   <p>On iOS, open Settings and install the downloaded profile. Safari can then use the identity when a site requests a client certificate.</p>
+  <p>For Immich on iOS, download the ZIP, open it in Files to extract it, then select the extracted .p12 in Immich's SSL client certificate settings. Enter the import password shown above.</p>
   <p>Store the certificate and password securely.</p>
   {{else}}
   <p>This certificate lets this device access protected services away from home.</p>

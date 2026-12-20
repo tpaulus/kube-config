@@ -26,11 +26,13 @@ and password are carried in the response form so downloads do not depend on
 server-side session state.
 
 Download the `.p12` and use the displayed password to import it into apps. On an
-iPhone or iPad, download the profile, then open Settings and install it. Safari
-can select the installed identity for sites requesting a client certificate.
-The profile contains the same private key and its password; treat both downloads
-as credentials. They do not automatically renew. CA rotation changes the trust
-anchor and requires issuing new client certificates.
+iPhone or iPad, download the ZIP and open it in Files to extract the `.p12`,
+then select that file in Immich's SSL client certificate settings and enter the
+displayed password. For Safari, download the profile, then open Settings and
+install it. Safari can select the installed identity for sites requesting a
+client certificate. The profile contains the same private key and its password;
+treat all downloads as credentials. They do not automatically renew. CA rotation
+changes the trust anchor and requires issuing new client certificates.
 
 ## Deployment prerequisites
 
