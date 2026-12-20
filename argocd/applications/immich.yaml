@@ -8,6 +8,13 @@ spec:
     namespace: immich
     server: https://kubernetes.default.svc
   project: default
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      name: immich-microservices
+      namespace: immich
+      jsonPointers:
+        - /spec/replicas
   sources:
     - repoURL: git@github.com:tpaulus/kube-config.git
       path: immich
@@ -33,11 +40,10 @@ spec:
             persistence:
               cache:
                 enabled: true
-                size: 10Gi
                 type: emptyDir
-                accessMode: ReadWriteMany
             controllers:
               main:
+                forceRename: immich-server
                 pod:
                   priorityClassName: sync
                   labels:
@@ -55,11 +61,11 @@ spec:
                     prometheus.io/scrape: "true"
                     prometheus.io/port: "8081"
                     prometheus.io/path: "/metrics"
-                    prometheus.io/microservices-port: "8082"
                 containers:
                   main:
-                    env:
+                    env: &server-env
                       IMMICH_TELEMETRY_INCLUDE: all
+                      IMMICH_WORKERS_INCLUDE: api
                       # Workaround for Prometheus scrapes returning 400 on v3.4.2
                       # https://github.com/immich-app/immich/issues/33466
                       IMMICH_HOST: 0.0.0.0
@@ -80,6 +86,77 @@ spec:
                           secretKeyRef:
                             name: immich-db
                             key: password
+              microservices:
+                forceRename: immich-microservices
+                type: deployment
+                strategy: RollingUpdate
+                horizontalPodAutoscaler:
+                  minReplicas: 1
+                  maxReplicas: 2
+                  metrics:
+                    - type: Resource
+                      resource:
+                        name: cpu
+                        target:
+                          type: Utilization
+                          averageUtilization: 75
+                  behavior:
+                    scaleDown:
+                      stabilizationWindowSeconds: 600
+                pod:
+                  priorityClassName: async
+                  labels:
+                    immich-role: microservices
+                  annotations:
+                    prometheus.io/scrape: "true"
+                    prometheus.io/path: "/metrics"
+                    prometheus.io/microservices-port: "8082"
+                  affinity:
+                    podAntiAffinity:
+                      preferredDuringSchedulingIgnoredDuringExecution:
+                        - weight: 100
+                          podAffinityTerm:
+                            topologyKey: kubernetes.io/hostname
+                            labelSelector:
+                              matchLabels:
+                                immich-role: microservices
+                containers:
+                  main:
+                    image:
+                      repository: ghcr.io/immich-app/immich-server
+                      tag: '{{ .Values.controllers.main.containers.main.image.tag }}'
+                    env:
+                      <<: *server-env
+                      IMMICH_WORKERS_INCLUDE: microservices
+                      REDIS_HOSTNAME: immich-valkey
+                      IMMICH_CONFIG_MACHINE_LEARNING_URLS: http://immich-machine-learning:3003
+                    ports:
+                      - name: metrics
+                        containerPort: 8082
+                        protocol: TCP
+                    probes:
+                      startup:
+                        enabled: true
+                        custom: true
+                        spec:
+                          httpGet:
+                            path: /metrics
+                            port: metrics
+                          periodSeconds: 10
+                          failureThreshold: 30
+                      liveness:
+                        enabled: true
+                        custom: true
+                        spec:
+                          httpGet:
+                            path: /metrics
+                            port: metrics
+                          periodSeconds: 10
+                          failureThreshold: 3
+                    resources:
+                      requests:
+                        cpu: "2"
+                        memory: 16Gi
           immich:
             persistence:
               library:
@@ -111,3 +188,4 @@ spec:
       prune: true
     syncOptions:
       - CreateNamespace=true
+      - RespectIgnoreDifferences=true
