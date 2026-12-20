@@ -40,6 +40,17 @@ spec:
               main:
                 pod:
                   priorityClassName: sync
+                  labels:
+                    immich-role: server
+                  affinity:
+                    podAntiAffinity:
+                      preferredDuringSchedulingIgnoredDuringExecution:
+                        - weight: 100
+                          podAffinityTerm:
+                            topologyKey: kubernetes.io/hostname
+                            labelSelector:
+                              matchLabels:
+                                immich-role: machine-learning
                   annotations:
                     prometheus.io/scrape: "true"
                     prometheus.io/port: "8081"
@@ -84,6 +95,17 @@ spec:
               main:
                 pod:
                   priorityClassName: async
+                  labels:
+                    immich-role: machine-learning
+                  affinity:
+                    podAntiAffinity:
+                      preferredDuringSchedulingIgnoredDuringExecution:
+                        - weight: 100
+                          podAffinityTerm:
+                            topologyKey: kubernetes.io/hostname
+                            labelSelector:
+                              matchLabels:
+                                immich-role: server
   syncPolicy:
     automated:
       prune: true
