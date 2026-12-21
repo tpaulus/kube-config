@@ -12,7 +12,7 @@ spec:
   sources:
     - chart: databasus
       repoURL: ghcr.io/databasus/charts
-      targetRevision: 3.82.0
+      targetRevision: 3.83.0
       helm:
         values: |
           priorityClassName: ops
