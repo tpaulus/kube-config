@@ -96,11 +96,11 @@ data:
           action: keep
           regex: .+
         # shortcut: probe the first IPv4 VIP; expand discovery if services become dual-stack.
-        - source_labels: [__meta_kubernetes_service_loadbalancer_ip, __meta_kubernetes_service_port_number]
+        - source_labels: [__meta_kubernetes_service_loadbalancer_ips, __meta_kubernetes_service_port_number]
           action: keep
-          regex: '[0-9.]+(,.*)?;[0-9]+'
-        - source_labels: [__meta_kubernetes_service_loadbalancer_ip, __meta_kubernetes_service_port_number]
-          regex: '([0-9.]+)(?:,.*)?;([0-9]+)'
+          regex: '.*,[0-9.]+,.*;[0-9]+'
+        - source_labels: [__meta_kubernetes_service_loadbalancer_ips, __meta_kubernetes_service_port_number]
+          regex: '.*?,([0-9.]+),.*;([0-9]+)'
           replacement: '${1}:${2}'
           target_label: __param_target
         - source_labels: [__param_target]
