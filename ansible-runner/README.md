@@ -64,13 +64,12 @@ observability stack. Completed Jobs expire after a day.
 
 `AnsibleConfigurationInProgress` fires without a pending delay while any
 `ansible` container in this namespace is running, covering scheduled and
-webhook-created Jobs but not the idle webhook Deployment. Kured's existing
-Prometheus blocker pauses reboots for this alert, so keep it out of Kured's
-alert-name ignore expression. The first Alertmanager child route sends it
-only to the `noop` receiver, with no email, Todoist or webhook notifications.
-It resolves when no runner containers are running. Protection is subject to
-kube-state-metrics scrape/evaluation latency and cannot cancel a reboot that
-Kured has already started.
+webhook-created Jobs but not the idle webhook Deployment. Kured is configured
+to block reboots only for this alert. The first Alertmanager child route sends
+it only to the `noop` receiver, with no email, Todoist or webhook
+notifications. It resolves when no runner containers are running. Protection
+is subject to kube-state-metrics scrape/evaluation latency and cannot cancel a
+reboot that Kured has already started.
 
 ## Provisioning through GitOps
 
