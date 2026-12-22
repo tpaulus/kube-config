@@ -1,0 +1,17 @@
+---
+groups:
+  - name: Immich
+    rules:
+      - alert: Immich Microservices Not Running
+        expr: |
+          (
+            sum(kube_pod_status_phase{namespace="immich", pod=~"immich-microservices-.*", phase="Running"})
+            or vector(0)
+          ) == 0
+        for: 5m
+        labels:
+          severity: critical
+          notify: todoist email-tom
+        annotations:
+          summary: No Immich microservices pods are running
+          description: No Immich microservices pods have been running for 5 minutes.
