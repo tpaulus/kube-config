@@ -18,6 +18,8 @@ spec:
             backupTargetCredentialSecret: cifs://woodlandpark.brickyard.whitestar.systems/longhorn
             backupTargetCredentialSecret: cifs-secret
             defaultDataPath: /var/lib/longhorn/
+            # Applies when Longhorn creates a default disk; existing disks retain their current reservation.
+            storageReservedPercentageForDefaultDisk: "0"
             replicaAutoBalance: best-effort
             defaultReplicaCount: "2"
             # Rebuild an at-risk last replica before allowing Kured's drain to finish.
