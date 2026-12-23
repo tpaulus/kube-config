@@ -112,6 +112,15 @@ spec:
                     prometheus.io/path: "/metrics"
                     prometheus.io/microservices-port: "8082"
                   affinity:
+                    nodeAffinity:
+                      preferredDuringSchedulingIgnoredDuringExecution:
+                        - weight: 100
+                          preference:
+                            matchExpressions:
+                              - key: amd.com/gpu
+                                operator: In
+                                values:
+                                  - "true"
                     podAntiAffinity:
                       preferredDuringSchedulingIgnoredDuringExecution:
                         - weight: 100
