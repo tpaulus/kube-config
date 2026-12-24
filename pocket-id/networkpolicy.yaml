@@ -36,7 +36,3 @@ spec:
       ports:
         - protocol: TCP
           port: 25
-    # Remove after the v3 database migration completes.
-    - ports:
-        - protocol: TCP
-          port: 443
