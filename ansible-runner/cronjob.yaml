@@ -34,7 +34,7 @@ spec:
               type: RuntimeDefault
           containers:
             - name: ansible
-              image: ghcr.io/tpaulus/ansible-runner:gitops@sha256:46b14faf71531071c8f465bdd2c4ca8ff7253a22931ddeaeda31884a80009dc9
+              image: ghcr.io/tpaulus/ansible-runner:gitops@sha256:5203979a2df7a67cbba9d887920e1ef1e037e17e2efaed62e38cde1224245275
               args: [run, scheduled]
               envFrom:
                 - configMapRef:
