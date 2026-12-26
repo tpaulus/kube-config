@@ -22,7 +22,7 @@ spec:
           - name: global.priorityClassName
             value: platform
       repoURL: https://charts.jetstack.io
-      targetRevision: v1.21.3
+      targetRevision: v1.22.0
     - path: cert-manager
       repoURL: git@github.com:tpaulus/kube-config.git
       targetRevision: HEAD
