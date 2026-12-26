@@ -57,7 +57,7 @@ spec:
             spec:
               externalTrafficPolicy: Local
       repoURL: https://traefik.github.io/charts
-      targetRevision: 43.3.0
+      targetRevision: 43.3.1
     - path: traefik
       repoURL: git@github.com:tpaulus/kube-config.git
       targetRevision: HEAD
