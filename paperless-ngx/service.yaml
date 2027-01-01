@@ -176,7 +176,7 @@ spec:
           readOnlyRootFilesystem: false
       # Samba sidecar for scanner file ingestion
       - name: samba-server
-        image: dockurr/samba:4.23.10
+        image: dockurr/samba:4.25.4
         env:
           - name: "NAME"
             value: "paperless"
